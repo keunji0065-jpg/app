@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>나만의 이동·다이어리·가계부 웹앱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #050507;
+            color: #f4f4f5;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        .app-container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #09090b;
+            position: relative;
+            padding-bottom: 48px;
+            border-left: 1px solid #27272a;
+            border-right: 1px solid #27272a;
+            display: flex;
+            flex-direction: column;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes slideUp {
+            from { transform: translateY(12px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .sheet-animate { animation: slideUp 0.16s ease-out; }
+
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.7;
+        }
+
+        /* 화이트모드 오버라이드 (html.light) - 엑셀 스프레드시트 감성 */
+        html.light body { background-color: #eef0f3; color: #18181b; }
+        html.light .app-container { background-color: #ffffff; border-color: #d4d4d8; }
+        html.light header { background-color: #ffffff !important; border-bottom: 1px solid #d4d4d8; }
+        html.light #current-month-label, html.light #ledger-month-label, html.light #modal-date-badge, html.light #total-month-expense { color: #18181b !important; }
+        html.light .bg-\[\#111114\], html.light .bg-\[\#0c0c0e\], html.light .bg-\[\#141418\] { background-color: #ffffff !important; border-color: #d4d4d8 !important; }
+        html.light .bg-\[\#0d0d10\] { background-color: #f4f4f5 !important; }
+        html.light .bg-zinc-950 { background-color: #f8fafc !important; border-color: #d4d4d8 !important; }
+        html.light .bg-zinc-950\/30 { background-color: #f8fafc !important; }
+        html.light .bg-zinc-900, html.light .bg-zinc-900\/95, html.light .bg-zinc-900\/90, html.light .bg-zinc-900\/70, html.light .bg-zinc-900\/50 { background-color: #f4f4f5 !important; border-color: #d4d4d8 !important; }
+        html.light .bg-zinc-800 { background-color: #e4e4e7 !important; border-color: #d4d4d8 !important; }
+        html.light .text-white, html.light .text-zinc-100, html.light .text-zinc-200 { color: #18181b !important; }
+        html.light .text-zinc-300 { color: #27272a !important; }
+        html.light .text-zinc-400 { color: #52525b !important; }
+        html.light .text-zinc-500 { color: #71717a !important; }
+        html.light .border-zinc-800, html.light .border-zinc-800\/80, html.light .border-zinc-800\/90, html.light .border-zinc-700 { border-color: #e4e4e7 !important; }
+        html.light .divide-zinc-800 > :not([hidden]) ~ :not([hidden]),
+        html.light .divide-zinc-800\/80 > :not([hidden]) ~ :not([hidden]),
+        html.light .divide-zinc-800\/50 > :not([hidden]) ~ :not([hidden]),
+        html.light .divide-zinc-800\/60 > :not([hidden]) ~ :not([hidden]) { border-color: #e4e4e7 !important; }
+        html.light nav { background-color: #ffffff !important; border-color: #d4d4d8 !important; }
+        html.light input, html.light textarea, html.light select { background-color: #ffffff !important; color: #18181b !important; border-color: #cbd5e1 !important; }
+        html.light input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0); }
+        html.light .today-badge { background-color: #18181b !important; color: #ffffff !important; }
+        html.light .text-emerald-400 { color: #059669 !important; }
+        html.light .text-blue-400 { color: #2563eb !important; }
+        html.light .text-rose-400 { color: #e11d48 !important; }
+        html.light #lock-screen { background-color: #ffffff !important; color: #18181b !important; }
+    </style>
+</head>
+<body class="text-zinc-100 antialiased">
+
+    <!-- ==================== 앱 시작 비밀번호 잠금 화면 ==================== -->
+    <div id="lock-screen" class="fixed inset-0 z-[100] bg-[#09090b] flex items-center justify-center p-4">
+        <div class="w-full max-w-[340px] flex flex-col items-center space-y-6">
+            <div class="text-center space-y-1.5">
+                <div class="w-10 h-10 mx-auto rounded border border-zinc-800 bg-[#111114] flex items-center justify-center text-zinc-200 mb-2">
+                    <i class="fa-solid fa-lock text-sm"></i>
+                </div>
+                <h2 id="lock-title" class="text-base font-extrabold tracking-tight text-white">비밀번호 입력</h2>
+                <p id="lock-subtitle" class="text-xs text-zinc-500">4자리 비밀번호를 입력하세요</p>
+            </div>
+
+            <!-- 4자리 도트 인디케이터 -->
+            <div id="pin-dots" class="flex items-center gap-3.5 py-1">
+                <span class="pin-dot w-3 h-3 rounded-sm border border-zinc-600 bg-transparent transition"></span>
+                <span class="pin-dot w-3 h-3 rounded-sm border border-zinc-600 bg-transparent transition"></span>
+                <span class="pin-dot w-3 h-3 rounded-sm border border-zinc-600 bg-transparent transition"></span>
+                <span class="pin-dot w-3 h-3 rounded-sm border border-zinc-600 bg-transparent transition"></span>
+            </div>
+
+            <!-- 숫자 키패드 (엑셀 그리드 스타일) -->
+            <div class="grid grid-cols-3 w-full border border-zinc-800 divide-x divide-y divide-zinc-800 bg-[#111114] rounded overflow-hidden">
+                <button type="button" onclick="pressPin('1')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">1</button>
+                <button type="button" onclick="pressPin('2')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">2</button>
+                <button type="button" onclick="pressPin('3')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">3</button>
+                <button type="button" onclick="pressPin('4')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">4</button>
+                <button type="button" onclick="pressPin('5')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">5</button>
+                <button type="button" onclick="pressPin('6')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">6</button>
+                <button type="button" onclick="pressPin('7')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">7</button>
+                <button type="button" onclick="pressPin('8')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">8</button>
+                <button type="button" onclick="pressPin('9')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">9</button>
+                <button type="button" onclick="clearPin()" class="h-14 text-xs font-semibold text-zinc-400 active:bg-zinc-800 transition">전체삭제</button>
+                <button type="button" onclick="pressPin('0')" class="h-14 text-lg font-bold text-white active:bg-zinc-800 transition">0</button>
+                <button type="button" onclick="backspacePin()" class="h-14 text-sm text-zinc-400 active:bg-zinc-800 transition"><i class="fa-solid fa-delete-left"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- 상단 바 (각진 엑셀 툴바 스타일) -->
+        <header class="sticky top-0 z-20 bg-[#09090b] border-b border-zinc-800 px-3 py-2.5 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+                <button onclick="changeMonth(-1)" class="w-7 h-7 rounded border border-zinc-800 hover:bg-zinc-800 flex items-center justify-center text-zinc-400 active:scale-95">
+                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                </button>
+                <h2 id="current-month-label" class="text-sm font-bold text-white tracking-tight px-1.5">2026년 12월</h2>
+                <button onclick="changeMonth(1)" class="w-7 h-7 rounded border border-zinc-800 hover:bg-zinc-800 flex items-center justify-center text-zinc-400 active:scale-95">
+                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                </button>
+            </div>
+            <div class="flex items-center gap-1">
+                <button onclick="toggleTheme()" id="theme-toggle-btn" class="w-7 h-7 rounded border border-zinc-800 hover:bg-zinc-800 text-amber-400 flex items-center justify-center transition" title="화이트/다크 전환">
+                    <i id="theme-icon" class="fa-solid fa-sun text-xs"></i>
+                </button>
+                <button onclick="goToday()" class="text-[11px] font-semibold text-zinc-300 hover:text-white px-2 h-7 rounded border border-zinc-800 hover:bg-zinc-800 transition">
+                    오늘
+                </button>
+                <button onclick="switchTab('sync')" class="w-7 h-7 rounded border border-zinc-800 hover:bg-zinc-800 text-emerald-400 flex items-center justify-center transition" title="시트 연동">
+                    <i class="fa-solid fa-table text-xs"></i>
+                </button>
+                <button onclick="openDayModal(selectedDateStr)" class="w-7 h-7 rounded bg-zinc-100 text-zinc-950 hover:bg-white flex items-center justify-center transition" title="일정 추가">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== 1. 캘린더 탭 ==================== -->
+        <main id="tab-calendar" class="flex-1 flex flex-col">
+            <div class="flex-1 flex flex-col bg-[#111114] overflow-hidden">
+                <div class="grid grid-cols-7 text-center py-1.5 text-[11px] font-bold border-b border-zinc-800 bg-[#0d0d10]">
+                    <div class="text-rose-400">일</div>
+                    <div class="text-zinc-400">월</div>
+                    <div class="text-zinc-400">화</div>
+                    <div class="text-zinc-400">수</div>
+                    <div class="text-zinc-400">목</div>
+                    <div class="text-zinc-400">금</div>
+                    <div class="text-blue-400">토</div>
+                </div>
+                <div id="calendar-weeks" class="flex-1 flex flex-col divide-y divide-zinc-800"></div>
+            </div>
+        </main>
+
+        <!-- ==================== 2. 메모(체크리스트) 탭 ==================== -->
+        <main id="tab-memo" class="hidden flex-1 p-3 space-y-3 pb-6 overflow-y-auto">
+            <form onsubmit="addChecklistMemo(event)" class="bg-[#111114] rounded p-3 border border-zinc-800 space-y-2">
+                <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+                    <span class="text-xs font-bold text-zinc-300">새 체크리스트</span>
+                    <div class="inline-flex bg-zinc-950 p-0.5 rounded border border-zinc-800 text-xs font-bold">
+                        <button type="button" onclick="setMemoAuthor('me')" id="m-author-me" class="px-2 py-0.5 rounded-sm bg-zinc-800 text-white">나</button>
+                        <button type="button" onclick="setMemoAuthor('partner')" id="m-author-bf" class="px-2 py-0.5 rounded-sm text-zinc-500">남친</button>
+                    </div>
+                </div>
+                <input type="text" id="memo-input-title" placeholder="할 일 / 체크항목 제목" class="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-xs font-bold text-white focus:outline-none focus:border-zinc-500">
+                <textarea id="memo-input-body" rows="2" placeholder="세부 메모 내용 (선택사항)" class="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 resize-none focus:outline-none focus:border-zinc-500"></textarea>
+                <button type="submit" class="w-full py-2 rounded bg-zinc-100 text-zinc-950 font-bold text-xs active:scale-[0.98] transition">항목 추가</button>
+            </form>
+
+            <div class="flex items-center justify-between px-0.5">
+                <span id="memo-count-label" class="text-[11px] font-semibold text-zinc-400">남은 항목 0 / 전체 0</span>
+                <button type="button" onclick="clearDoneMemos()" class="text-[11px] font-semibold text-zinc-400 hover:text-rose-400 px-2 py-0.5 rounded border border-zinc-800">완료 항목 정리</button>
+            </div>
+
+            <div id="memo-checklist-container" class="divide-y divide-zinc-800 border border-zinc-800 rounded bg-[#111114]"></div>
+        </main>
+
+        <!-- ==================== 3. 기록(다이어리) 탭 ==================== -->
+        <main id="tab-diary" class="hidden flex-1 flex flex-col">
+            <div class="px-3 py-2.5 border-b border-zinc-800 bg-[#111114] flex items-center justify-between">
+                <span id="diary-count-label" class="text-xs font-bold text-zinc-300">게시물 0</span>
+                <button onclick="openDiaryComposer()" class="px-3 py-1.5 rounded bg-zinc-100 text-zinc-950 font-bold text-xs flex items-center gap-1.5 active:scale-95 transition">
+                    <i class="fa-solid fa-pen text-[10px]"></i>
+                    <span>기록 쓰기</span>
+                </button>
+            </div>
+            <div id="diary-feed-list" class="grid grid-cols-3 gap-0.5 p-0.5 flex-1 content-start"></div>
+        </main>
+
+        <!-- ==================== 4. 가계부 탭 ==================== -->
+        <main id="tab-ledger" class="hidden flex-1 flex flex-col">
+            <!-- 월별 지출 요약 바 (엑셀 상단 셀 스타일) -->
+            <div class="bg-[#111114] border-b border-zinc-800 px-3 py-2.5 flex items-center justify-between">
+                <div>
+                    <span id="ledger-summary-label" class="text-[11px] font-semibold text-zinc-400 block">2026년 12월 지출</span>
+                    <span id="total-month-expense" class="text-base font-extrabold text-white tabular-nums">0원</span>
+                </div>
+                <div class="flex items-center gap-3 text-right">
+                    <div>
+                        <span class="text-[10px] text-zinc-500 block">교통비</span>
+                        <span id="cat-transport-sum" class="text-xs font-bold text-zinc-300 tabular-nums">0원</span>
+                    </div>
+                    <div class="h-6 w-px bg-zinc-800"></div>
+                    <div>
+                        <span class="text-[10px] text-zinc-500 block">생활·기타</span>
+                        <span id="cat-other-sum" class="text-xs font-bold text-emerald-400 tabular-nums">0원</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 가계부 월간 달력 그리드 -->
+            <div class="flex-1 flex flex-col bg-[#111114]">
+                <div class="grid grid-cols-7 text-center py-1.5 text-[11px] font-bold border-b border-zinc-800 bg-[#0d0d10]">
+                    <div class="text-rose-400">일</div>
+                    <div class="text-zinc-400">월</div>
+                    <div class="text-zinc-400">화</div>
+                    <div class="text-zinc-400">수</div>
+                    <div class="text-zinc-400">목</div>
+                    <div class="text-zinc-400">금</div>
+                    <div class="text-blue-400">토</div>
+                </div>
+                <div id="ledger-calendar-grid" class="grid grid-cols-7 divide-x divide-y divide-zinc-800 flex-1"></div>
+            </div>
+        </main>
+
+        <!-- ==================== 5. 설정 탭 ==================== -->
+        <main id="tab-sync" class="hidden flex-1 p-3 space-y-3 pb-6 overflow-y-auto">
+            <div class="bg-[#111114] rounded p-3.5 border border-zinc-800 space-y-4">
+                <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+                    <span class="text-xs font-bold text-white">설정</span>
+                    <button onclick="switchTab('calendar')" class="w-6 h-6 rounded border border-zinc-800 text-zinc-400 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- 사용자 이름 설정 -->
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-zinc-300 block">사용자 이름 설정</span>
+                    <div class="flex gap-2">
+                        <input type="text" id="setting-name-me" placeholder="내 이름" class="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
+                        <input type="text" id="setting-name-partner" placeholder="상대방 이름" class="flex-1 min-w-0 px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
+                        <button onclick="saveCustomUserNames()" class="px-3 py-1.5 rounded bg-zinc-100 text-zinc-950 font-bold text-xs shrink-0">저장</button>
+                    </div>
+                </div>
+
+                <!-- 비밀번호 변경 및 즉시 잠금 -->
+                <div class="space-y-2 pt-3 border-t border-zinc-800">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-zinc-300">앱 잠금 비밀번호 (4자리)</span>
+                        <button onclick="lockAppNow()" class="text-[11px] font-semibold text-zinc-400 hover:text-white px-2 py-0.5 border border-zinc-800 rounded">
+                            <i class="fa-solid fa-lock mr-1"></i>지금 잠그기
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="password" inputmode="numeric" maxlength="4" id="new-pin-input" placeholder="새 비밀번호 4자리" class="flex-1 px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
+                        <button onclick="changeAppPin()" class="px-3.5 py-1.5 rounded bg-zinc-100 text-zinc-950 font-bold text-xs">변경</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 하단 탭 네비게이션 (달력 - 메모 - 기록 - 가계부) -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#09090b] border-t border-zinc-800 flex divide-x divide-zinc-800/80 items-center h-11 z-30">
+            <button onclick="switchTab('calendar')" id="nav-calendar" class="flex-1 h-full flex items-center justify-center gap-1.5 text-white bg-zinc-900/70">
+                <i class="fa-solid fa-calendar-day text-xs"></i>
+                <span class="text-xs font-bold">달력</span>
+            </button>
+            <button onclick="switchTab('memo')" id="nav-memo" class="flex-1 h-full flex items-center justify-center gap-1.5 text-zinc-500">
+                <i class="fa-solid fa-square-check text-xs"></i>
+                <span class="text-xs font-bold">메모</span>
+            </button>
+            <button onclick="switchTab('diary')" id="nav-diary" class="flex-1 h-full flex items-center justify-center gap-1.5 text-zinc-500">
+                <i class="fa-solid fa-camera-retro text-xs"></i>
+                <span class="text-xs font-bold">기록</span>
+            </button>
+            <button onclick="switchTab('ledger')" id="nav-ledger" class="flex-1 h-full flex items-center justify-center gap-1.5 text-zinc-500">
+                <i class="fa-solid fa-wallet text-xs"></i>
+                <span class="text-xs font-bold">가계부</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== 날짜 클릭 일정 모달 ==================== -->
+    <div id="day-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end justify-center">
+        <div class="bg-[#111114] border-t border-zinc-700 w-full max-w-[480px] max-h-[85vh] flex flex-col sheet-animate">
+            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
+                <h3 id="modal-date-badge" class="text-sm font-extrabold text-white">2026년 12월 16일</h3>
+                <button onclick="closeDayModal()" class="w-7 h-7 rounded border border-zinc-800 text-zinc-400 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-3 flex-1">
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="toggleSpecialDay('intimacy')" id="btn-toggle-intimacy" class="py-2 px-3 rounded border border-zinc-800 bg-zinc-950 flex items-center justify-center gap-2 text-xs font-bold text-zinc-300 transition">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span>스페셜데이</span>
+                    </button>
+                    <button type="button" onclick="toggleSpecialDay('period')" id="btn-toggle-period" class="py-2 px-3 rounded border border-zinc-800 bg-zinc-950 flex items-center justify-center gap-2 text-xs font-bold text-zinc-300 transition">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                        <span>컨디션</span>
+                    </button>
+                </div>
+
+                <div id="modal-existing-records" class="space-y-1.5"></div>
+
+                <form id="record-form" onsubmit="saveDaySchedule(event)" class="space-y-2.5 bg-zinc-950 p-3 rounded border border-zinc-800">
+                    <div class="grid grid-cols-3 gap-1">
+                        <button type="button" onclick="selectRecordType('서울')" id="type-서울" class="type-btn py-1.5 rounded-sm text-xs font-bold bg-zinc-800 text-white border border-zinc-600">서울</button>
+                        <button type="button" onclick="selectRecordType('광주')" id="type-광주" class="type-btn py-1.5 rounded-sm text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800">광주</button>
+                        <button type="button" onclick="selectRecordType('일정')" id="type-일정" class="type-btn py-1.5 rounded-sm text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800">일반일정</button>
+                    </div>
+
+                    <div id="custom-color-picker" class="hidden flex items-center justify-between bg-zinc-900 px-3 py-1.5 rounded border border-zinc-800">
+                        <span class="text-[11px] text-zinc-400">색상</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="selectScheduleColor('emerald')" data-color="emerald" class="color-dot w-4 h-4 rounded-sm bg-emerald-400 ring-2 ring-white"></button>
+                            <button type="button" onclick="selectScheduleColor('purple')" data-color="purple" class="color-dot w-4 h-4 rounded-sm bg-purple-400 opacity-60"></button>
+                            <button type="button" onclick="selectScheduleColor('amber')" data-color="amber" class="color-dot w-4 h-4 rounded-sm bg-amber-400 opacity-60"></button>
+                            <button type="button" onclick="selectScheduleColor('orange')" data-color="orange" class="color-dot w-4 h-4 rounded-sm bg-orange-400 opacity-60"></button>
+                            <button type="button" onclick="selectScheduleColor('indigo')" data-color="indigo" class="color-dot w-4 h-4 rounded-sm bg-indigo-400 opacity-60"></button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-zinc-400 block mb-0.5">종료일</label>
+                            <input type="date" id="input-end-date" class="w-full px-2.5 py-1.5 text-xs rounded bg-zinc-900 border border-zinc-800 text-zinc-200 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-zinc-400 block mb-0.5">시간</label>
+                            <input type="text" id="input-time" placeholder="예: 14:00" class="w-full px-2.5 py-1.5 text-xs rounded bg-zinc-900 border border-zinc-800 text-zinc-200 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <input type="text" id="input-title" placeholder="일정 제목" class="w-full px-3 py-2 text-xs rounded bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-zinc-500">
+                    <input type="text" id="input-memo" placeholder="메모" class="w-full px-3 py-2 text-xs rounded bg-zinc-900 border border-zinc-800 text-zinc-200 focus:outline-none">
+
+                    <button type="submit" class="w-full py-2.5 rounded bg-zinc-100 text-zinc-950 font-bold text-xs active:scale-[0.98] transition">
+                        일정 저장
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 가계부 날짜 클릭 상세/입력 풀스크린 모달 ==================== -->
+    <div id="ledger-modal" class="hidden fixed inset-0 z-[60] bg-black/80 flex justify-center">
+        <div class="bg-[#09090b] border-x border-zinc-800 w-full max-w-[480px] h-full flex flex-col sheet-animate">
+            <!-- 상단 헤더 -->
+            <div class="px-3.5 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
+                <button onclick="closeLedgerModal()" class="text-xs font-semibold text-zinc-400 hover:text-white px-2 py-1 border border-zinc-800 rounded">닫기</button>
+                <div class="flex items-center gap-2">
+                    <h3 id="ledger-modal-date-title" class="text-sm font-extrabold text-white">2026년 12월 16일</h3>
+                    <span id="ledger-selected-date-sum" class="text-xs font-extrabold text-emerald-400 tabular-nums">0원</span>
+                </div>
+                <button type="button" onclick="saveQuickExpense()" class="px-3 py-1 rounded bg-zinc-100 text-zinc-950 font-bold text-xs active:scale-95 transition">등록</button>
+            </div>
+
+            <div class="p-3.5 overflow-y-auto space-y-4 flex-1">
+                <!-- 새 지출 입력 폼 (엑셀 폼 스타일) -->
+                <div class="bg-[#111114] rounded p-3.5 border border-zinc-800 space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-zinc-800 pb-2">
+                        <span class="text-xs font-bold text-zinc-300">지출 내역 입력</span>
+                        <div class="inline-flex bg-zinc-950 p-0.5 rounded border border-zinc-800 text-xs font-bold">
+                            <button type="button" onclick="setQuickAuthor('나')" id="q-author-me" class="px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white">나</button>
+                            <button type="button" onclick="setQuickAuthor('남친')" id="q-author-bf" class="px-2.5 py-0.5 rounded-sm text-zinc-500">남친</button>
+                        </div>
+                    </div>
+
+                    <!-- 5개 카테고리 버튼 -->
+                    <div class="grid grid-cols-5 bg-zinc-950 p-0.5 rounded border border-zinc-800 gap-0.5">
+                        <button type="button" onclick="selectQuickCat('교통비')" id="qcat-교통비" class="qcat-btn py-2 rounded-sm text-xs font-bold bg-zinc-800 text-white">교통비</button>
+                        <button type="button" onclick="selectQuickCat('식비')" id="qcat-식비" class="qcat-btn py-2 rounded-sm text-xs font-medium text-zinc-500">식비</button>
+                        <button type="button" onclick="selectQuickCat('데이트')" id="qcat-데이트" class="qcat-btn py-2 rounded-sm text-xs font-medium text-zinc-500">데이트</button>
+                        <button type="button" onclick="selectQuickCat('쇼핑')" id="qcat-쇼핑" class="qcat-btn py-2 rounded-sm text-xs font-medium text-zinc-500">쇼핑</button>
+                        <button type="button" onclick="selectQuickCat('숙박/기타')" id="qcat-숙박/기타" class="qcat-btn py-2 rounded-sm text-xs font-medium text-zinc-500">기타</button>
+                    </div>
+
+                    <!-- 금액 입력칸 -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-semibold text-zinc-400 block">금액</label>
+                        <div class="relative">
+                            <input type="number" inputmode="numeric" id="quick-exp-amount" placeholder="0" class="w-full pl-3.5 pr-9 py-3 rounded bg-zinc-950 border border-zinc-800 text-2xl font-extrabold text-white text-right tabular-nums focus:outline-none focus:border-zinc-500">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">원</span>
+                        </div>
+                    </div>
+
+                    <!-- 내용 입력칸 -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-semibold text-zinc-400 block">내용</label>
+                        <input type="text" id="quick-exp-memo" placeholder="어디에 사용했나요? (예: KTX, 저녁식사, 카페)" class="w-full px-3.5 py-2.5 rounded bg-zinc-950 border border-zinc-800 text-sm text-zinc-200 focus:outline-none focus:border-zinc-500">
+                    </div>
+
+                    <button type="button" onclick="saveQuickExpense()" class="w-full py-3 rounded bg-zinc-100 text-zinc-950 font-bold text-sm active:scale-[0.98] transition">
+                        지출 등록하기
+                    </button>
+                </div>
+
+                <!-- 해당 날짜 지출 내역 리스트 -->
+                <div class="space-y-1.5">
+                    <span class="text-xs font-bold text-zinc-400 block">이날의 지출 내역</span>
+                    <div id="ledger-day-detail-list" class="divide-y divide-zinc-800 border border-zinc-800 rounded bg-[#111114]"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 기록 작성 풀스크린 에디터 ==================== -->
+    <div id="diary-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex justify-center">
+        <div class="bg-[#09090b] w-full max-w-[480px] h-full flex flex-col border-x border-zinc-800 sheet-animate">
+            <!-- 상단 헤더 (취소 / 완료) -->
+            <div class="px-3.5 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
+                <button onclick="closeDiaryComposer()" class="text-xs font-semibold text-zinc-400 hover:text-white px-2 py-1 border border-zinc-800 rounded">취소</button>
+                <h3 class="font-bold text-sm text-white">새 기록</h3>
+                <button onclick="saveDiaryPost()" class="px-3 py-1 rounded bg-zinc-100 text-zinc-950 font-bold text-xs active:scale-95 transition">완료</button>
+            </div>
+
+            <!-- 메인 작성 영역 -->
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5 flex flex-col">
+                <!-- 사진 첨부 영역 -->
+                <div>
+                    <label id="diary-photo-dropzone" class="flex flex-col items-center justify-center gap-1.5 py-5 rounded bg-zinc-900/70 border border-dashed border-zinc-700 text-zinc-400 cursor-pointer hover:border-zinc-500 transition">
+                        <div class="w-9 h-9 rounded bg-zinc-800 text-zinc-200 flex items-center justify-center">
+                            <i class="fa-solid fa-camera text-sm"></i>
+                        </div>
+                        <span id="diary-photo-label" class="text-xs font-semibold text-zinc-300">사진 추가하기</span>
+                        <input type="file" id="diary-photo-input" accept="image/*" class="hidden" onchange="handleDiaryPhoto(event)">
+                    </label>
+                    <div id="diary-photo-preview-wrap" class="hidden relative">
+                        <img id="diary-photo-preview" src="" class="w-full max-h-64 object-cover rounded border border-zinc-800">
+                        <button type="button" onclick="clearDiaryPhoto()" class="absolute top-2 right-2 w-7 h-7 rounded bg-black/80 text-white text-xs flex items-center justify-center">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 날짜 / 작성자 / 장소 메타 바 -->
+                <div class="bg-[#111114] rounded p-3 border border-zinc-800 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <input type="date" id="diary-date" class="px-2.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 font-medium">
+                        <div class="flex bg-zinc-950 p-0.5 rounded border border-zinc-800 text-xs font-bold">
+                            <button type="button" onclick="setDiaryAuthor('나')" id="d-author-me" class="px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white">나</button>
+                            <button type="button" onclick="setDiaryAuthor('남친')" id="d-author-bf" class="px-2.5 py-0.5 rounded-sm text-zinc-500">남친</button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <i class="fa-solid fa-location-dot text-xs text-rose-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="diary-place" placeholder="어디서 만났나요? (예: 성수동, 상무지구)" class="w-full pl-8 pr-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-zinc-200 focus:outline-none focus:border-zinc-500">
+                    </div>
+                </div>
+
+                <!-- 기분·상황 이모지 원터치 가로 스크롤 -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between px-0.5">
+                        <span class="text-[11px] font-semibold text-zinc-400">오늘의 기분 · 상황</span>
+                        <span id="selected-mood-label" class="text-[11px] font-bold text-zinc-200">😄 즐거움·신남</span>
+                    </div>
+                    <input type="hidden" id="diary-mood" value="😄">
+                    <div id="mood-chip-list" class="flex gap-1 overflow-x-auto no-scrollbar py-0.5"></div>
+                </div>
+
+                <!-- 제목 & 본문 입력 영역 -->
+                <div class="flex-1 flex flex-col bg-[#111114] rounded p-3 border border-zinc-800 min-h-[180px]">
+                    <input type="text" id="diary-title" placeholder="제목을 입력하세요" class="w-full bg-transparent text-sm font-extrabold text-white placeholder-zinc-500 pb-2 border-b border-zinc-800 focus:outline-none">
+                    <textarea id="diary-memo" placeholder="오늘 함께한 순간이나 기억하고 싶은 이야기를 자유롭게 적어보세요..." class="w-full flex-1 bg-transparent text-xs text-zinc-200 placeholder-zinc-500 pt-2.5 leading-relaxed resize-none focus:outline-none"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 기록 상세 보기 모달 ==================== -->
+    <div id="diary-detail-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="if(event.target===this) closeDiaryDetail()">
+        <div class="bg-[#111114] border border-zinc-700 w-full max-w-[440px] rounded overflow-hidden shadow-2xl sheet-animate">
+            <div class="px-3.5 py-2.5 border-b border-zinc-800 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="detail-author" class="text-[11px] font-extrabold px-1.5 py-0.5 rounded-sm bg-zinc-800 text-zinc-200 shrink-0">나</span>
+                    <span id="detail-date" class="text-xs font-bold text-zinc-400 shrink-0">2026-12-16</span>
+                    <span id="detail-place-wrap" class="hidden text-[11px] font-semibold text-rose-400 truncate flex items-center gap-1">
+                        <i class="fa-solid fa-location-dot text-[10px]"></i>
+                        <span id="detail-place"></span>
+                    </span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="detail-mood" class="text-base">😊</span>
+                    <button id="detail-delete-btn" class="w-7 h-7 rounded border border-zinc-800 text-zinc-400 hover:text-rose-400 flex items-center justify-center">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                    <button onclick="closeDiaryDetail()" class="w-7 h-7 rounded border border-zinc-800 text-zinc-300 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="detail-photo-box" class="hidden bg-black flex items-center justify-center">
+                <img id="detail-photo" src="" class="w-full max-h-[55vh] object-contain">
+            </div>
+            <div class="p-3.5 space-y-1.5">
+                <h4 id="detail-title" class="text-sm font-extrabold text-white break-words"></h4>
+                <p id="detail-memo" class="text-xs text-zinc-300 whitespace-pre-line break-words leading-relaxed"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed top-12 left-1/2 -translate-x-1/2 bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+    <script>
+        const INITIAL_RECORDS = [
+            { id: 1, date: '2026-10-29', endDate: '2026-11-01', city: '서울', type: '서울', title: '서울', time: '20:21', amount: 40600, category: '교통비', memo: '광주송정→수서 (10/29)', author: '나', photo: '' },
+            { id: 2, date: '2026-11-01', endDate: '2026-11-01', city: '하행', type: '하행', title: '수서→광주', time: '12:20', amount: 40600, category: '교통비', memo: 'KTX-산천 615 (1호차 7B)', author: '나', photo: '' },
+            { id: 3, date: '2026-11-06', endDate: '2026-11-08', city: '서울', type: '서울', title: '서울', time: '10:10', amount: 40600, category: '교통비', memo: '광주송정→수서 (11/06)', author: '나', photo: '' },
+            { id: 4, date: '2026-11-08', endDate: '2026-11-08', city: '하행', type: '하행', title: '수서→광주', time: '21:08', amount: 40600, category: '교통비', memo: 'KTX-산천 9631 (12호차 6C)', author: '나', photo: '' },
+            { id: 5, date: '2026-11-12', endDate: '2026-11-15', city: '서울', type: '서울', title: '서울', time: '20:21', amount: 40600, category: '교통비', memo: '광주송정→수서 (11/12)', author: '나', photo: '' },
+            { id: 6, date: '2026-11-15', endDate: '2026-11-15', city: '하행', type: '하행', title: '수서→광주', time: '11:00', amount: 40600, category: '교통비', memo: 'KTX-산천 613 (1호차 10A)', author: '나', photo: '' },
+            { id: 7, date: '2026-11-23', endDate: '2026-11-24', city: '광주', type: '광주', title: '광주', time: '01:00', amount: 0, category: '교통비', memo: '남친 자차 새벽 1시 광주 도착', author: '남친', photo: '' },
+            { id: 8, date: '2026-11-24', endDate: '2026-11-25', city: '서울', type: '서울', title: '서울', time: '14:00', amount: 0, category: '교통비', memo: '남친 자차 2인 동반 서울 상행', author: '남친', photo: '' },
+            { id: 9, date: '2026-11-25', endDate: '2026-11-25', city: '하행', type: '하행', title: '수서→광주', time: '07:40', amount: 40600, category: '교통비', memo: 'KTX-산천 607 (2호차 2A)', author: '나', photo: '' },
+            { id: 10, date: '2026-11-27', endDate: '2026-11-29', city: '서울', type: '서울', title: '서울', time: '12:50', amount: 40600, category: '교통비', memo: '광주송정→수서 (11/27)', author: '나', photo: '' },
+            { id: 11, date: '2026-11-29', endDate: '2026-11-29', city: '하행', type: '하행', title: '수서→광주 (2인)', time: '21:08', amount: 81200, category: '교통비', memo: 'KTX-산천 9631 (2인 동반)', author: '나', photo: '' },
+            { id: 12, date: '2026-12-02', endDate: '2026-12-03', city: '서울', type: '서울', title: '서울', time: '21:22', amount: 40600, category: '교통비', memo: '광주송정→용산 (12/02)', author: '나', photo: '' },
+            { id: 13, date: '2026-12-03', endDate: '2026-12-03', city: '하행', type: '하행', title: '수서→광주', time: '06:39', amount: 40600, category: '교통비', memo: 'KTX-산천 605 (11호차 4C)', author: '나', photo: '' },
+            { id: 14, date: '2026-12-03', endDate: '2026-12-04', city: '광주', type: '광주', title: '광주', time: '20:00', amount: 40600, category: '교통비', memo: '남친 하행 후 12/04 오전 상행', author: '남친', photo: '' },
+            { id: 15, date: '2026-12-04', endDate: '2026-12-04', city: '상행', type: '상행', title: '광주→수서 (전달)', time: '10:38', amount: 40600, category: '교통비', memo: '남친 전달 티켓 (1호차 6A)', author: '나', photo: '' },
+            { id: 16, date: '2026-12-05', endDate: '2026-12-06', city: '서울', type: '서울', title: '서울', time: '14:38', amount: 40600, category: '교통비', memo: '광주송정→수서 (12/05)', author: '나', photo: '' },
+            { id: 17, date: '2026-12-06', endDate: '2026-12-09', city: '광주', type: '광주', title: '광주', time: '22:55', amount: 81200, category: '교통비', memo: '12/06 2인 동반 하행 ~ 12/09 상행', author: '나', photo: '' },
+            { id: 18, date: '2026-12-09', endDate: '2026-12-09', city: '상행', type: '상행', title: '광주→수서 (남친)', time: '17:00', amount: 40600, category: '교통비', memo: '남친 본인 예매 상행', author: '남친', photo: '' },
+            { id: 19, date: '2026-12-11', endDate: '2026-12-13', city: '서울', type: '서울', title: '서울', time: '20:21', amount: 40600, category: '교통비', memo: '광주송정→수서 (12/11)', author: '나', photo: '' },
+            { id: 20, date: '2026-12-13', endDate: '2026-12-13', city: '하행', type: '하행', title: '수서→광주', time: '14:09', amount: 40600, category: '교통비', memo: 'KTX-산천 619 (2호차 12A)', author: '나', photo: '' }
+        ];
+
+        let records = JSON.parse(localStorage.getItem('couple_tracker_v7')) || JSON.parse(JSON.stringify(INITIAL_RECORDS));
+        let appPin = localStorage.getItem('couple_tracker_pin') || '0000';
+        let userNames = JSON.parse(localStorage.getItem('couple_tracker_names')) || { me: '나', partner: '남친' };
+        // 본인 구글 Apps Script 웹앱 URL을 아래 따옴표 안에 넣어두면 설정창 노출 없이 자동 연동됩니다
+        const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyTBnW7ichKZMXNnZOfJ3hq162PjLvT2HBCaHqT5zexO6EPI3zzDnePV1Lzi4ljXl3t/exec';
+        let gasWebAppUrl = localStorage.getItem('couple_tracker_gas_url') || DEFAULT_GAS_WEBAPP_URL;
+        let syncPollingTimer = null;
+        let isSyncing = false;
+
+        let currentPinInput = '';
+        let currentYear = 2026;
+        let currentMonth = 11;
+        let selectedDateStr = '2026-12-16';
+        let selectedRecordType = '서울';
+        let selectedScheduleColor = 'emerald';
+        let quickCategory = '교통비';
+        let quickAuthor = userNames.me;
+        let diaryAuthor = userNames.me;
+        let memoAuthor = userNames.me;
+        let tempDiaryPhotoBase64 = '';
+
+        const MOOD_OPTIONS = [
+            // 감정 (행복·즐거움·설렘·화남·슬픔·아픔 등)
+            { emoji: '😄', label: '즐거움·신남' },
+            { emoji: '🥰', label: '행복·사랑해' },
+            { emoji: '😊', label: '기분 좋음' },
+            { emoji: '🤣', label: '빵터짐' },
+            { emoji: '😍', label: '심쿵·설렘' },
+            { emoji: '😌', label: '편안·힐링' },
+            { emoji: '🥺', label: '감동·애틋' },
+            { emoji: '🥱', label: '피곤·졸림' },
+            { emoji: '😐', label: '무념무상' },
+            { emoji: '😒', label: '삐짐·시무룩' },
+            { emoji: '😡', label: '화남·열받음' },
+            { emoji: '🤬', label: '극대노' },
+            { emoji: '😢', label: '슬픔·울적' },
+            { emoji: '😭', label: '오열·속상' },
+            { emoji: '🤒', label: '아픔·감기' },
+            { emoji: '🤕', label: '컨디션 난조' },
+            { emoji: '🤢', label: '속안좋음' },
+            // 날씨
+            { emoji: '☀️', label: '맑음·화창' },
+            { emoji: '🌤️', label: '구름 조금' },
+            { emoji: '☁️', label: '흐림' },
+            { emoji: '🌧️', label: '비 오는 날' },
+            { emoji: '⛈️', label: '천둥·폭우' },
+            { emoji: '❄️', label: '눈 오는 날' },
+            { emoji: '🌬️', label: '바람·추위' },
+            { emoji: '🌈', label: '무지개' },
+            // 데이트·일상
+            { emoji: '😋', label: '맛집 탐방' },
+            { emoji: '☕', label: '카페·디저트' },
+            { emoji: '🍻', label: '술한잔·야식' },
+            { emoji: '🎬', label: '영화·공연' },
+            { emoji: '🎂', label: '기념일·축하' },
+            { emoji: '🚄', label: 'KTX 이동' },
+            { emoji: '🚗', label: '드라이브' },
+            { emoji: '✈️', label: '여행·나들이' }
+        ];
+
+        function renderMoodChips(selectedEmoji = '😄') {
+            const container = document.getElementById('mood-chip-list');
+            if (!container) return;
+
+            const current = MOOD_OPTIONS.find(m => m.emoji === selectedEmoji) || MOOD_OPTIONS[0];
+            document.getElementById('diary-mood').value = current.emoji;
+            document.getElementById('selected-mood-label').textContent = `${current.emoji} ${current.label}`;
+
+            container.innerHTML = MOOD_OPTIONS.map(m => {
+                const isSelected = m.emoji === current.emoji;
+                return `
+                    <button type="button" onclick="selectMoodChip('${m.emoji}')"
+                        class="shrink-0 px-2 py-1 rounded border text-xs flex items-center gap-1 transition ${
+                            isSelected
+                                ? 'bg-zinc-800 border-zinc-500 text-white font-bold'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                        }">
+                        <span class="text-sm">${m.emoji}</span>
+                        <span class="text-[11px]">${m.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectMoodChip(emoji) {
+            renderMoodChips(emoji);
+        }
+
+        // 대한민국 공휴일 및 대체공휴일 데이터 (2025~2028)
+        const KR_HOLIDAYS = {
+            // 매년 고정 공휴일 (MM-DD)
+            FIXED: {
+                '01-01': '신정',
+                '03-01': '삼일절',
+                '05-05': '어린이날',
+                '06-06': '현충일',
+                '08-15': '광복절',
+                '10-03': '개천절',
+                '10-09': '한글날',
+                '12-25': '크리스마스'
+            },
+            // 연도별 음력 공휴일 & 대체공휴일 (YYYY-MM-DD)
+            BY_YEAR: {
+                '2025-01-28': '설날 연휴', '2025-01-29': '설날', '2025-01-30': '설날 연휴',
+                '2025-03-03': '대체공휴일',
+                '2025-05-05': '어린이날·부처님오신날', '2025-05-06': '대체공휴일',
+                '2025-10-05': '추석 연휴', '2025-10-06': '추석', '2025-10-07': '추석 연휴', '2025-10-08': '대체공휴일',
+
+                '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
+                '2026-03-02': '대체공휴일',
+                '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일',
+                '2026-06-03': '지방선거일',
+                '2026-08-17': '대체공휴일',
+                '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴',
+                '2026-10-05': '대체공휴일',
+
+                '2027-02-06': '설날 연휴', '2027-02-07': '설날', '2027-02-08': '설날 연휴', '2027-02-09': '대체공휴일',
+                '2027-05-13': '부처님오신날',
+                '2027-08-16': '대체공휴일',
+                '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴',
+                '2027-10-04': '대체공휴일', '2027-10-11': '대체공휴일',
+
+                '2028-01-26': '설날 연휴', '2028-01-27': '설날', '2028-01-28': '설날 연휴',
+                '2028-05-02': '부처님오신날',
+                '2028-10-02': '추석 연휴', '2028-10-03': '추석·개천절', '2028-10-04': '추석 연휴', '2028-10-05': '대체공휴일'
+            }
+        };
+
+        function getHolidayName(dateStr) {
+            if (KR_HOLIDAYS.BY_YEAR[dateStr]) return KR_HOLIDAYS.BY_YEAR[dateStr];
+            const mmdd = dateStr.slice(5);
+            return KR_HOLIDAYS.FIXED[mmdd] || '';
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem('couple_tracker_v7', JSON.stringify(records));
+                return true;
+            } catch (e) {
+                console.error('Local cache warning:', e);
+                return true;
+            }
+        }
+
+        // ==================== 내 구글 시트 (Apps Script) 실시간 양방향 동기화 ====================
+        async function fetchFromGoogleSheet(silent = true) {
+            if (!gasWebAppUrl || isSyncing) return;
+            try {
+                const res = await fetch(gasWebAppUrl, { method: 'GET' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+
+                if (data && data.status === 'ok') {
+                    // 시트가 완전히 비어 있으면 현재 로컬 데이터를 내 구글 시트로 최초 업로드
+                    if (Array.isArray(data.records) && data.records.length === 0 && records.length > 0 && !data.wiped) {
+                        await pushToGoogleSheet();
+                        return;
+                    }
+                    if (Array.isArray(data.records)) {
+                        records = data.records;
+                        saveToStorage();
+                    }
+                    if (data.userNames && data.userNames.me) {
+                        userNames = data.userNames;
+                        localStorage.setItem('couple_tracker_names', JSON.stringify(userNames));
+                        applyUserNamesToUI();
+                    }
+                    renderCalendar();
+                    renderDiaryFeed();
+                    renderLedger();
+                    renderMemos();
+                    updateSyncStatusUI(true);
+                    if (!silent) showToast('내 구글 시트와 동기화되었습니다.');
+                }
+            } catch (err) {
+                console.error('Google Sheet fetch error:', err);
+                updateSyncStatusUI(false);
+                if (!silent) showToast('구글 시트 연결을 확인해주세요.');
+            }
+        }
+
+        async function pushToGoogleSheet() {
+            if (!gasWebAppUrl) return;
+            isSyncing = true;
+            try {
+                await fetch(gasWebAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'sync',
+                        userNames,
+                        records
+                    })
+                });
+                updateSyncStatusUI(true);
+            } catch (err) {
+                console.error('Google Sheet push error:', err);
+                updateSyncStatusUI(false);
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        function startGoogleSheetPolling() {
+            if (syncPollingTimer) clearInterval(syncPollingTimer);
+            if (!gasWebAppUrl) return;
+            fetchFromGoogleSheet(true);
+            // 6초마다 내 구글 시트에서 변경사항 자동 확인 (상대방이 쓴 내용 실시간 반영)
+            syncPollingTimer = setInterval(() => {
+                if (!document.hidden) {
+                    fetchFromGoogleSheet(true);
+                }
+            }, 6000);
+        }
+
+        function connectGoogleSheetServer() {
+            const input = document.getElementById('gas-url-input');
+            const url = input.value.trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast('올바른 Google Apps Script 웹앱 URL을 입력해주세요.');
+                return;
+            }
+            gasWebAppUrl = url;
+            localStorage.setItem('couple_tracker_gas_url', gasWebAppUrl);
+            startGoogleSheetPolling();
+            showToast('내 구글 시트 서버에 연결되었습니다.');
+        }
+
+        function updateSyncStatusUI(connected = false) {
+            const badge = document.getElementById('sync-status-badge');
+            const input = document.getElementById('gas-url-input');
+            if (input && gasWebAppUrl && !input.value) input.value = gasWebAppUrl;
+            if (!badge) return;
+
+            if (!gasWebAppUrl) {
+                badge.textContent = '미연결 (기기 단독 저장중)';
+                badge.className = 'text-[11px] font-semibold text-zinc-500';
+            } else if (connected) {
+                badge.textContent = '● 내 구글 시트 실시간 백업중';
+                badge.className = 'text-[11px] font-bold text-emerald-400';
+            } else {
+                badge.textContent = '연결 확인중...';
+                badge.className = 'text-[11px] font-semibold text-amber-400';
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const scriptCode = `function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Data') || ss.insertSheet('Data');
+  var metaSheet = ss.getSheetByName('Meta') || ss.insertSheet('Meta');
+  var rows = sheet.getDataRange().getValues();
+  var records = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][0]) {
+      try { records.push(JSON.parse(rows[i][0])); } catch(err) {}
+    }
+  }
+  var metaVal = metaSheet.getRange('A1').getValue();
+  var meta = metaVal ? JSON.parse(metaVal) : {};
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'ok',
+    records: records,
+    userNames: meta.userNames || null,
+    wiped: meta.wiped || false
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Data') || ss.insertSheet('Data');
+  var metaSheet = ss.getSheetByName('Meta') || ss.insertSheet('Meta');
+  var payload = JSON.parse(e.postData.contents);
+
+  if (payload.action === 'wipe') {
+    sheet.clear();
+    metaSheet.getRange('A1').setValue(JSON.stringify({ wiped: true }));
+    return ContentService.createTextOutput(JSON.stringify({ status: 'wiped' })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  sheet.clear();
+  sheet.appendRow(['JSON_DATA', 'DATE', 'TYPE', 'TITLE', 'AMOUNT', 'AUTHOR']);
+  var list = payload.records || [];
+  if (list.length > 0) {
+    var values = list.map(function(r) {
+      return [JSON.stringify(r), r.date || '', r.type || '', r.title || '', r.amount || 0, r.author || ''];
+    });
+    sheet.getRange(2, 1, values.length, 6).setValues(values);
+  }
+  metaSheet.getRange('A1').setValue(JSON.stringify({
+    userNames: payload.userNames || { me: '나', partner: '남친' },
+    wiped: false,
+    updatedAt: new Date().toISOString()
+  }));
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}`;
+            const ta = document.createElement('textarea');
+            ta.value = scriptCode;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('구글 시트 Apps Script 코드가 복사되었습니다.');
+        }
+
+        async function wipeAllDataPermanently() {
+            records = [];
+            saveToStorage();
+            if (gasWebAppUrl) {
+                try {
+                    await fetch(gasWebAppUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ action: 'wipe' })
+                    });
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+            renderCalendar();
+            renderDiaryFeed();
+            renderLedger();
+            renderMemos();
+            showToast('시트와 기기의 모든 데이터가 완전히 삭제되었습니다.');
+        }
+
+        async function saveCustomUserNames() {
+            const meVal = document.getElementById('setting-name-me').value.trim() || '나';
+            const bfVal = document.getElementById('setting-name-partner').value.trim() || '남친';
+            const oldMe = userNames.me;
+            const oldBf = userNames.partner;
+
+            userNames = { me: meVal, partner: bfVal };
+            localStorage.setItem('couple_tracker_names', JSON.stringify(userNames));
+
+            records.forEach(r => {
+                if (r.author === oldMe || r.author === '나') r.author = meVal;
+                else if (r.author === oldBf || r.author === '남친') r.author = bfVal;
+            });
+
+            quickAuthor = meVal;
+            diaryAuthor = meVal;
+            memoAuthor = meVal;
+
+            applyUserNamesToUI();
+            saveToStorage();
+            await pushToGoogleSheet();
+            renderMemos();
+            renderDiaryFeed();
+            renderLedger();
+            showToast(`이름이 [${meVal} / ${bfVal}]로 변경되었습니다.`);
+        }
+
+        function applyUserNamesToUI() {
+            const pairs = [
+                ['m-author-me', 'm-author-bf'],
+                ['q-author-me', 'q-author-bf'],
+                ['d-author-me', 'd-author-bf']
+            ];
+            pairs.forEach(([meId, bfId]) => {
+                const meEl = document.getElementById(meId);
+                const bfEl = document.getElementById(bfId);
+                if (meEl) meEl.textContent = userNames.me;
+                if (bfEl) bfEl.textContent = userNames.partner;
+            });
+            const sMe = document.getElementById('setting-name-me');
+            const sBf = document.getElementById('setting-name-partner');
+            if (sMe) sMe.value = userNames.me;
+            if (sBf) sBf.value = userNames.partner;
+        }
+
+        window.onload = function() {
+            applyUserNamesToUI();
+            updateSyncStatusUI(false);
+            updatePinDots();
+            renderCalendar();
+            renderDiaryFeed();
+            renderLedger();
+            renderMemos();
+            if (gasWebAppUrl) {
+                startGoogleSheetPolling();
+            }
+        };
+
+        // ==================== 비밀번호 잠금 로직 ====================
+        function pressPin(digit) {
+            if (currentPinInput.length >= 4) return;
+            currentPinInput += digit;
+            updatePinDots();
+
+            if (currentPinInput.length === 4) {
+                if (currentPinInput === appPin) {
+                    setTimeout(() => {
+                        document.getElementById('lock-screen').classList.add('hidden');
+                        currentPinInput = '';
+                        updatePinDots();
+                    }, 120);
+                } else {
+                    const sub = document.getElementById('lock-subtitle');
+                    sub.textContent = '비밀번호가 일치하지 않습니다.';
+                    sub.className = 'text-xs text-rose-400 font-semibold';
+                    setTimeout(() => {
+                        currentPinInput = '';
+                        updatePinDots();
+                        sub.textContent = '4자리 비밀번호를 입력하세요';
+                        sub.className = 'text-xs text-zinc-500';
+                    }, 600);
+                }
+            }
+        }
+
+        function backspacePin() {
+            currentPinInput = currentPinInput.slice(0, -1);
+            updatePinDots();
+        }
+
+        function clearPin() {
+            currentPinInput = '';
+            updatePinDots();
+        }
+
+        function updatePinDots() {
+            const dots = document.querySelectorAll('.pin-dot');
+            dots.forEach((dot, idx) => {
+                if (idx < currentPinInput.length) {
+                    dot.classList.remove('bg-transparent', 'border-zinc-600');
+                    dot.classList.add('bg-emerald-400', 'border-emerald-400');
+                } else {
+                    dot.classList.remove('bg-emerald-400', 'border-emerald-400');
+                    dot.classList.add('bg-transparent', 'border-zinc-600');
+                }
+            });
+        }
+
+        function lockAppNow() {
+            currentPinInput = '';
+            updatePinDots();
+            document.getElementById('lock-screen').classList.remove('hidden');
+        }
+
+        function changeAppPin() {
+            const val = document.getElementById('new-pin-input').value.trim();
+            if (!/^\d{4}$/.test(val)) {
+                showToast('숫자 4자리를 입력해주세요.');
+                return;
+            }
+            appPin = val;
+            localStorage.setItem('couple_tracker_pin', appPin);
+            document.getElementById('new-pin-input').value = '';
+            document.getElementById('lock-subtitle').textContent = '4자리 비밀번호를 입력하세요';
+            showToast('비밀번호가 변경되었습니다.');
+        }
+
+        // ==================== 네비게이션 & 테마 전환 ====================
+        function switchTab(tab) {
+            ['calendar', 'memo', 'diary', 'ledger', 'sync'].forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(`tab-${tab}`);
+            if (target) target.classList.remove('hidden');
+
+            ['calendar', 'memo', 'diary', 'ledger'].forEach(t => {
+                const nav = document.getElementById(`nav-${t}`);
+                if (!nav) return;
+                if (t === tab) {
+                    nav.classList.remove('text-zinc-500');
+                    nav.classList.add('text-white', 'bg-zinc-900/70');
+                } else {
+                    nav.classList.remove('text-white', 'bg-zinc-900/70');
+                    nav.classList.add('text-zinc-500');
+                }
+            });
+
+            if (tab === 'calendar') renderCalendar();
+            if (tab === 'memo') renderMemos();
+            if (tab === 'diary') renderDiaryFeed();
+            if (tab === 'ledger') renderLedger();
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const icon = document.getElementById('theme-icon');
+            const isLight = html.classList.toggle('light');
+            if (icon) {
+                icon.className = isLight ? 'fa-solid fa-moon text-sm text-zinc-700' : 'fa-solid fa-sun text-sm';
+            }
+            renderCalendar();
+            renderLedger();
+        }
+
+        function changeMonth(delta) {
+            currentMonth += delta;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            } else if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+            renderLedger();
+        }
+
+        function goToday() {
+            currentYear = 2026;
+            currentMonth = 11;
+            selectedDateStr = '2026-12-16';
+            renderCalendar();
+            renderLedger();
+            showToast('오늘(2026년 12월 16일)로 이동했습니다.');
+        }
+
+        // ==================== 메인 캘린더 렌더링 ====================
+        function renderCalendar() {
+            const monthLabel = `${currentYear}년 ${currentMonth + 1}월`;
+            const labelEl = document.getElementById('current-month-label');
+            if (labelEl) labelEl.textContent = monthLabel;
+
+            const container = document.getElementById('calendar-weeks');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            const calendarDays = [];
+            for (let i = 0; i < firstDay; i++) calendarDays.push(null);
+            for (let d = 1; d <= daysInMonth; d++) calendarDays.push(d);
+            while (calendarDays.length % 7 !== 0) calendarDays.push(null);
+
+            const weeks = [];
+            for (let i = 0; i < calendarDays.length; i += 7) {
+                weeks.push(calendarDays.slice(i, i + 7));
+            }
+
+            const isLight = document.documentElement.classList.contains('light');
+            const colorMap = {
+                '서울': isLight ? 'bg-sky-100/90 text-sky-900 border-l-2 border-sky-400/70' : 'bg-sky-200/65 text-zinc-950 border-l-2 border-sky-300/70',
+                '광주': isLight ? 'bg-pink-100/90 text-pink-900 border-l-2 border-pink-400/70' : 'bg-pink-200/65 text-zinc-950 border-l-2 border-pink-300/70',
+                'emerald': isLight ? 'bg-emerald-100/90 text-emerald-900 border-l-2 border-emerald-400/70' : 'bg-emerald-200/65 text-zinc-950 border-l-2 border-emerald-300/70',
+                'purple': isLight ? 'bg-purple-100/90 text-purple-900 border-l-2 border-purple-400/70' : 'bg-purple-200/65 text-zinc-950 border-l-2 border-purple-300/70',
+                'amber': isLight ? 'bg-amber-100/90 text-amber-900 border-l-2 border-amber-400/70' : 'bg-amber-200/65 text-zinc-950 border-l-2 border-amber-300/70',
+                'orange': isLight ? 'bg-orange-100/90 text-orange-900 border-l-2 border-orange-400/70' : 'bg-orange-200/65 text-zinc-950 border-l-2 border-orange-300/70',
+                'indigo': isLight ? 'bg-indigo-100/90 text-indigo-900 border-l-2 border-indigo-400/70' : 'bg-indigo-200/65 text-zinc-950 border-l-2 border-indigo-300/70'
+            };
+
+            // 달력 전체 기간 기준 연속 일정들의 고정 층(slot 0, 1, 2...) 사전 배정
+            const monthStartStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
+            const monthEndStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+            const allSpanEvents = records
+                .filter(r => ['서울', '광주', '일정'].includes(r.city) && r.date <= monthEndStr && (r.endDate || r.date) >= monthStartStr)
+                .sort((a, b) => {
+                    if (a.date !== b.date) return a.date.localeCompare(b.date);
+                    const durA = (a.endDate || a.date).localeCompare(a.date);
+                    const durB = (b.endDate || b.date).localeCompare(b.date);
+                    if (durA !== durB) return durB - durA;
+                    return a.id - b.id;
+                });
+
+            const eventSlotMap = new Map();
+            const slotOccupancy = []; // 각 층(slot)별로 점유된 [start, end] 구간 목록
+            allSpanEvents.forEach(ev => {
+                const s = ev.date;
+                const e = ev.endDate || ev.date;
+                let assignedSlot = 0;
+                while (true) {
+                    if (!slotOccupancy[assignedSlot]) slotOccupancy[assignedSlot] = [];
+                    const hasOverlap = slotOccupancy[assignedSlot].some(([os, oe]) => s <= oe && e >= os);
+                    if (!hasOverlap) {
+                        slotOccupancy[assignedSlot].push([s, e]);
+                        eventSlotMap.set(ev.id, assignedSlot);
+                        break;
+                    }
+                    assignedSlot++;
+                }
+            });
+
+            weeks.forEach(weekDays => {
+                const weekRow = document.createElement('div');
+                weekRow.className = 'relative flex-1 min-h-[96px] flex flex-col';
+
+                const cellsGrid = document.createElement('div');
+                cellsGrid.className = 'grid grid-cols-7 divide-x divide-zinc-800 flex-1 h-full';
+
+                const weekDateStrs = weekDays.map(d =>
+                    d ? `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null
+                );
+
+                weekDays.forEach((d, colIdx) => {
+                    const cell = document.createElement('div');
+                    if (!d) {
+                        cell.className = 'bg-zinc-950/30 h-full';
+                        cellsGrid.appendChild(cell);
+                        return;
+                    }
+
+                    const dateStr = weekDateStrs[colIdx];
+                    const holidayName = getHolidayName(dateStr);
+                    const isToday = dateStr === '2026-12-16';
+                    const hasIntimacy = records.some(r => r.date === dateStr && r.type === 'intimacy');
+                    const hasPeriod = records.some(r => r.date === dateStr && r.type === 'period');
+                    const hasDiary = records.some(r => r.date === dateStr && r.type === '일기');
+
+                    let numColor = 'text-zinc-300';
+                    if (colIdx === 6) numColor = 'text-blue-400';
+                    if (colIdx === 0 || holidayName) numColor = 'text-rose-400';
+
+                    const dayNumHtml = isToday
+                        ? `<span class="today-badge px-1.5 h-4 rounded-sm bg-zinc-100 text-zinc-950 text-[10px] font-extrabold flex items-center justify-center">${d}</span>`
+                        : `<span class="text-[11px] font-semibold ${numColor} ${hasDiary ? 'border-b-2 border-emerald-500 leading-none pb-0.5' : ''}">${d}</span>`;
+
+                    cell.className = 'p-1 flex flex-col justify-between h-full cursor-pointer transition active:bg-zinc-800/40';
+                    cell.innerHTML = `
+                        <div class="flex items-center justify-center gap-1 h-4">
+                            ${hasIntimacy ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>' : '<span class="w-1.5 h-1.5 shrink-0"></span>'}
+                            ${dayNumHtml}
+                            ${hasPeriod ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>' : '<span class="w-1.5 h-1.5 shrink-0"></span>'}
+                        </div>
+                        <div class="h-3 flex items-center justify-center">
+                            ${holidayName ? `<span class="text-[8px] text-rose-400/90 truncate leading-none">${holidayName}</span>` : ''}
+                        </div>
+                    `;
+                    cell.onclick = () => openDayModal(dateStr);
+                    cellsGrid.appendChild(cell);
+                });
+
+                weekRow.appendChild(cellsGrid);
+
+                // 연속 일정 바 렌더링 (고정 층 높이 유지: 1번째=0px, 2번째=18px, 3번째=36px)
+                const validDates = weekDateStrs.filter(Boolean);
+                if (validDates.length > 0) {
+                    const weekStart = validDates[0];
+                    const weekEnd = validDates[validDates.length - 1];
+
+                    const spanEvents = allSpanEvents.filter(ev => {
+                        const s = ev.date;
+                        const e = ev.endDate || ev.date;
+                        const slot = eventSlotMap.get(ev.id) ?? 0;
+                        return s <= weekEnd && e >= weekStart && slot < 3;
+                    });
+
+                    const barsLayer = document.createElement('div');
+                    barsLayer.className = 'absolute left-0 right-0 top-6 px-0.5 pointer-events-none';
+
+                    spanEvents.forEach(ev => {
+                        const s = ev.date;
+                        const e = ev.endDate || ev.date;
+                        const slot = eventSlotMap.get(ev.id) ?? 0;
+                        let startCol = weekDateStrs.findIndex(ds => ds && ds >= s);
+                        let endCol = -1;
+                        for (let c = 6; c >= 0; c--) {
+                            if (weekDateStrs[c] && weekDateStrs[c] <= e) {
+                                endCol = c;
+                                break;
+                            }
+                        }
+                        if (startCol === -1 || endCol === -1 || startCol > endCol) return;
+
+                        const leftPct = (startCol / 7) * 100;
+                        const widthPct = ((endCol - startCol + 1) / 7) * 100;
+                        const topPx = slot * 18;
+                        const colorKey = ev.city === '서울' ? '서울' : (ev.city === '광주' ? '광주' : (ev.color || 'emerald'));
+                        const badgeStyle = colorMap[colorKey] || colorMap['emerald'];
+
+                        const barEl = document.createElement('div');
+                        barEl.style.cssText = `top: ${topPx}px; left: calc(${leftPct}% + 2px); width: calc(${widthPct}% - 4px);`;
+                        barEl.className = `absolute h-4 rounded-sm px-1.5 flex items-center text-[10px] font-bold truncate ${badgeStyle}`;
+                        barEl.textContent = ev.title || ev.city;
+                        barsLayer.appendChild(barEl);
+                    });
+
+                    weekRow.appendChild(barsLayer);
+                }
+
+                container.appendChild(weekRow);
+            });
+        }
+
+        // ==================== 날짜 상세 & 일정 모달 ====================
+        function openDayModal(dateStr) {
+            selectedDateStr = dateStr;
+            const [y, m, d] = dateStr.split('-');
+            document.getElementById('modal-date-badge').textContent = `${y}년 ${Number(m)}월 ${Number(d)}일`;
+            document.getElementById('input-end-date').value = dateStr;
+            document.getElementById('input-time').value = '';
+            document.getElementById('input-title').value = '';
+            document.getElementById('input-memo').value = '';
+
+            selectRecordType('서울');
+            updateSpecialDayButtons();
+            renderModalRecords();
+            document.getElementById('day-modal').classList.remove('hidden');
+        }
+
+        function closeDayModal() {
+            document.getElementById('day-modal').classList.add('hidden');
+        }
+
+        function updateSpecialDayButtons() {
+            const hasIntimacy = records.some(r => r.date === selectedDateStr && r.type === 'intimacy');
+            const hasPeriod = records.some(r => r.date === selectedDateStr && r.type === 'period');
+
+            const btnInt = document.getElementById('btn-toggle-intimacy');
+            const btnPer = document.getElementById('btn-toggle-period');
+
+            btnInt.className = hasIntimacy
+                ? 'py-2.5 px-3 rounded-xl border border-amber-400/50 bg-amber-500/20 flex items-center justify-center gap-2 text-xs font-bold text-amber-200 transition'
+                : 'py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-900/90 flex items-center justify-center gap-2 text-xs font-bold text-zinc-300 transition';
+
+            btnPer.className = hasPeriod
+                ? 'py-2.5 px-3 rounded-xl border border-rose-400/50 bg-rose-500/20 flex items-center justify-center gap-2 text-xs font-bold text-rose-200 transition'
+                : 'py-2.5 px-3 rounded-xl border border-zinc-800 bg-zinc-900/90 flex items-center justify-center gap-2 text-xs font-bold text-zinc-300 transition';
+        }
+
+        function toggleSpecialDay(kind) {
+            const idx = records.findIndex(r => r.date === selectedDateStr && r.type === kind);
+            if (idx > -1) {
+                records.splice(idx, 1);
+            } else {
+                const newRec = {
+                    id: Date.now(),
+                    date: selectedDateStr,
+                    endDate: selectedDateStr,
+                    city: kind,
+                    type: kind,
+                    title: kind === 'intimacy' ? '스페셜데이' : '컨디션',
+                    time: '',
+                    amount: 0,
+                    category: '',
+                    memo: '',
+                    author: userNames.me,
+                    photo: ''
+                };
+                records.unshift(newRec);
+            }
+            saveToStorage();
+            pushToGoogleSheet();
+            updateSpecialDayButtons();
+            renderCalendar();
+        }
+
+        function selectRecordType(type) {
+            selectedRecordType = type;
+            const activeStyles = {
+                '서울': 'type-btn py-1.5 rounded-sm text-xs font-bold bg-sky-200/70 text-sky-950 border border-sky-300/80',
+                '광주': 'type-btn py-1.5 rounded-sm text-xs font-bold bg-pink-200/70 text-pink-950 border border-pink-300/80',
+                '일정': 'type-btn py-1.5 rounded-sm text-xs font-bold bg-emerald-200/70 text-emerald-950 border border-emerald-300/80'
+            };
+            ['서울', '광주', '일정'].forEach(t => {
+                const btn = document.getElementById(`type-${t}`);
+                if (!btn) return;
+                if (t === type) {
+                    btn.className = activeStyles[t];
+                } else {
+                    btn.className = 'type-btn py-1.5 rounded-sm text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800';
+                }
+            });
+
+            const colorPicker = document.getElementById('custom-color-picker');
+            if (type === '일정') {
+                colorPicker.classList.remove('hidden');
+            } else {
+                colorPicker.classList.add('hidden');
+            }
+        }
+
+        function selectScheduleColor(color) {
+            selectedScheduleColor = color;
+            document.querySelectorAll('.color-dot').forEach(dot => {
+                if (dot.dataset.color === color) {
+                    dot.classList.add('ring-2', 'ring-white');
+                    dot.classList.remove('opacity-60');
+                } else {
+                    dot.classList.remove('ring-2', 'ring-white');
+                    dot.classList.add('opacity-60');
+                }
+            });
+        }
+
+        function saveDaySchedule(e) {
+            e.preventDefault();
+            const endDate = document.getElementById('input-end-date').value || selectedDateStr;
+            const time = document.getElementById('input-time').value.trim();
+            const titleInput = document.getElementById('input-title').value.trim();
+            const memo = document.getElementById('input-memo').value.trim();
+
+            const title = titleInput || (selectedRecordType === '일정' ? '일정' : selectedRecordType);
+
+            const newRec = {
+                id: Date.now(),
+                date: selectedDateStr,
+                endDate: endDate < selectedDateStr ? selectedDateStr : endDate,
+                city: selectedRecordType,
+                type: selectedRecordType,
+                color: selectedScheduleColor,
+                title,
+                time,
+                amount: 0,
+                category: '',
+                memo,
+                author: userNames.me,
+                photo: ''
+            };
+            records.unshift(newRec);
+
+            saveToStorage();
+            pushToGoogleSheet();
+            renderCalendar();
+            renderModalRecords();
+            document.getElementById('input-title').value = '';
+            document.getElementById('input-memo').value = '';
+            showToast('일정이 저장되었습니다.');
+        }
+
+        function renderModalRecords() {
+            const container = document.getElementById('modal-existing-records');
+            const dayItems = records.filter(r =>
+                !['intimacy', 'period', '일기'].includes(r.type) &&
+                r.date <= selectedDateStr &&
+                (r.endDate || r.date) >= selectedDateStr &&
+                (Number(r.amount) || 0) === 0
+            );
+
+            if (dayItems.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = dayItems.map(item => `
+                <div class="flex items-center justify-between bg-zinc-950 px-3 py-2 rounded-xl border border-zinc-800/80">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-white truncate">${item.title}</span>
+                            ${item.time ? `<span class="text-[10px] text-sky-400">${item.time}</span>` : ''}
+                        </div>
+                        ${item.memo ? `<p class="text-[11px] text-zinc-400 truncate">${item.memo}</p>` : ''}
+                    </div>
+                    <button onclick="deleteRecord(${item.id})" class="text-zinc-500 hover:text-rose-400 p-1">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function deleteRecord(id) {
+            records = records.filter(r => r.id !== id);
+            saveToStorage();
+            pushToGoogleSheet();
+            renderCalendar();
+            renderModalRecords();
+            renderDiaryFeed();
+            renderLedger();
+            renderMemos();
+            showToast('삭제되었습니다.');
+        }
+
+        // ==================== 체크리스트 메모 기능 ====================
+        function setMemoAuthor(author) {
+            memoAuthor = author === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('m-author-me');
+            const bfBtn = document.getElementById('m-author-bf');
+            if (author !== 'partner') {
+                meBtn.className = 'px-2 py-0.5 rounded-sm bg-zinc-800 text-white';
+                bfBtn.className = 'px-2 py-0.5 rounded-sm text-zinc-500';
+            } else {
+                bfBtn.className = 'px-2 py-0.5 rounded-sm bg-zinc-800 text-white';
+                meBtn.className = 'px-2 py-0.5 rounded-sm text-zinc-500';
+            }
+        }
+
+        function addChecklistMemo(e) {
+            e.preventDefault();
+            const titleInput = document.getElementById('memo-input-title');
+            const bodyInput = document.getElementById('memo-input-body');
+            const title = titleInput.value.trim();
+            const body = bodyInput.value.trim();
+            if (!title && !body) return;
+
+            const newRec = {
+                id: Date.now(),
+                date: selectedDateStr,
+                endDate: selectedDateStr,
+                city: '메모',
+                type: '메모',
+                title: title || body,
+                time: '',
+                amount: 0,
+                category: '',
+                memo: title ? body : '',
+                done: false,
+                author: memoAuthor,
+                photo: ''
+            };
+            records.unshift(newRec);
+
+            saveToStorage();
+            pushToGoogleSheet();
+            titleInput.value = '';
+            bodyInput.value = '';
+            renderMemos();
+        }
+
+        function toggleMemoCheck(id) {
+            const item = records.find(r => r.id === id);
+            if (!item) return;
+            item.done = !item.done;
+            saveToStorage();
+            pushToGoogleSheet();
+            renderMemos();
+        }
+
+        function clearDoneMemos() {
+            const hasDone = records.some(r => r.type === '메모' && r.done);
+            if (hasDone) {
+                records = records.filter(r => !(r.type === '메모' && r.done));
+                saveToStorage();
+                pushToGoogleSheet();
+                renderMemos();
+                showToast('완료된 항목을 정리했습니다.');
+            }
+        }
+
+        function renderMemos() {
+            const container = document.getElementById('memo-checklist-container');
+            const countLabel = document.getElementById('memo-count-label');
+            if (!container) return;
+
+            const memoItems = records.filter(r => r.type === '메모');
+            // 미완료 항목을 위로, 완료된 항목을 아래로 정렬
+            const sortedMemos = [
+                ...memoItems.filter(m => !m.done),
+                ...memoItems.filter(m => m.done)
+            ];
+
+            const remainCount = memoItems.filter(m => !m.done).length;
+            if (countLabel) {
+                countLabel.textContent = `남은 항목 ${remainCount} / 전체 ${memoItems.length}`;
+            }
+
+            if (sortedMemos.length === 0) {
+                container.innerHTML = `<div class="py-16 text-center text-xs text-zinc-500">메모 없음</div>`;
+                return;
+            }
+
+            container.innerHTML = sortedMemos.map(item => {
+                const isDone = Boolean(item.done);
+                const hasBody = item.memo && item.memo.trim().length > 0;
+                return `
+                    <div class="px-3 py-2.5 flex items-start justify-between gap-2.5 transition ${isDone ? 'opacity-50' : ''}">
+                        <button type="button" onclick="toggleMemoCheck(${item.id})" class="flex items-start gap-2.5 flex-1 min-w-0 text-left">
+                            <span class="w-4 h-4 mt-0.5 rounded-sm border flex items-center justify-center shrink-0 transition ${
+                                isDone
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'border-zinc-600 bg-zinc-950'
+                            }">
+                                ${isDone ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+                            </span>
+                            <div class="flex-1 min-w-0 space-y-0.5">
+                                <p class="text-xs font-bold break-words ${isDone ? 'line-through text-zinc-500' : 'text-zinc-100'}">${item.title}</p>
+                                ${hasBody ? `<p class="text-[11px] whitespace-pre-line break-words leading-relaxed ${isDone ? 'line-through text-zinc-600' : 'text-zinc-400'}">${item.memo}</p>` : ''}
+                            </div>
+                        </button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-zinc-800 text-zinc-400 font-bold">${item.author || userNames.me}</span>
+                            <button type="button" onclick="deleteRecord(${item.id})" class="text-zinc-600 hover:text-rose-400 p-1">
+                                <i class="fa-solid fa-xmark text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== 기록(인스타 그리드 & 풀스크린 에디터) ====================
+        function renderDiaryFeed() {
+            const diaryItems = records.filter(r => r.type === '일기');
+            const countEl = document.getElementById('diary-count-label');
+            if (countEl) countEl.textContent = `게시물 ${diaryItems.length}`;
+
+            const grid = document.getElementById('diary-feed-list');
+            if (!grid) return;
+
+            if (diaryItems.length === 0) {
+                grid.innerHTML = `<div class="col-span-3 py-16 text-center text-xs text-zinc-500">기록 없음</div>`;
+                return;
+            }
+
+            grid.innerHTML = diaryItems.map(item => {
+                const [, m, d] = item.date.split('-');
+                const dateShort = `${Number(m)}.${Number(d)}`;
+                if (item.photo) {
+                    return `
+                        <div onclick="openDiaryDetail(${item.id})" class="relative aspect-square bg-zinc-900 overflow-hidden cursor-pointer group">
+                            <img src="${item.photo}" class="w-full h-full object-cover group-active:scale-95 transition">
+                            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[10px] font-bold backdrop-blur-sm">${dateShort}</span>
+                            <span class="absolute bottom-1.5 right-1.5 text-xs drop-shadow">${item.mood || '😊'}</span>
+                        </div>
+                    `;
+                }
+                return `
+                    <div onclick="openDiaryDetail(${item.id})" class="relative aspect-square bg-zinc-900/90 border border-zinc-800/80 p-2.5 flex flex-col justify-between cursor-pointer active:bg-zinc-800 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-zinc-400">${dateShort}</span>
+                            <span class="text-xs">${item.mood || '😊'}</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-zinc-200 line-clamp-3 leading-snug break-words">${item.title || item.memo}</p>
+                        ${item.place ? `<span class="text-[9px] text-rose-400 truncate"><i class="fa-solid fa-location-dot mr-0.5"></i>${item.place}</span>` : '<span></span>'}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openDiaryComposer() {
+            document.getElementById('diary-date').value = selectedDateStr;
+            document.getElementById('diary-place').value = '';
+            document.getElementById('diary-title').value = '';
+            document.getElementById('diary-memo').value = '';
+            setDiaryAuthor('me');
+            renderMoodChips('😄');
+            clearDiaryPhoto();
+            document.getElementById('diary-modal').classList.remove('hidden');
+        }
+
+        function closeDiaryComposer() {
+            document.getElementById('diary-modal').classList.add('hidden');
+        }
+
+        function setDiaryAuthor(author) {
+            diaryAuthor = author === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('d-author-me');
+            const bfBtn = document.getElementById('d-author-bf');
+            if (author !== 'partner') {
+                meBtn.className = 'px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white';
+                bfBtn.className = 'px-2.5 py-0.5 rounded-sm text-zinc-500';
+            } else {
+                bfBtn.className = 'px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white';
+                meBtn.className = 'px-2.5 py-0.5 rounded-sm text-zinc-500';
+            }
+        }
+
+        function handleDiaryPhoto(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 720;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', 0.68);
+
+                    document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
+                    document.getElementById('diary-photo-dropzone').classList.add('hidden');
+                    document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearDiaryPhoto() {
+            tempDiaryPhotoBase64 = '';
+            document.getElementById('diary-photo-input').value = '';
+            document.getElementById('diary-photo-preview').src = '';
+            document.getElementById('diary-photo-preview-wrap').classList.add('hidden');
+            document.getElementById('diary-photo-dropzone').classList.remove('hidden');
+        }
+
+        function saveDiaryPost() {
+            const date = document.getElementById('diary-date').value || selectedDateStr;
+            const place = document.getElementById('diary-place').value.trim();
+            const mood = document.getElementById('diary-mood').value || '😊';
+            const title = document.getElementById('diary-title').value.trim();
+            const memo = document.getElementById('diary-memo').value.trim();
+
+            if (!title && !memo && !tempDiaryPhotoBase64) {
+                showToast('사진이나 내용을 입력해주세요.');
+                return;
+            }
+
+            const newRec = {
+                id: Date.now(),
+                date,
+                endDate: date,
+                city: '일기',
+                type: '일기',
+                title: title || '오늘의 기록',
+                time: '',
+                amount: 0,
+                category: '',
+                memo,
+                place,
+                mood,
+                author: diaryAuthor,
+                photo: tempDiaryPhotoBase64
+            };
+            records.unshift(newRec);
+
+            saveToStorage();
+            pushToGoogleSheet();
+            closeDiaryComposer();
+            renderDiaryFeed();
+            renderCalendar();
+            showToast('내 구글 시트에 실시간 저장되었습니다.');
+        }
+
+        function openDiaryDetail(id) {
+            const item = records.find(r => r.id === id);
+            if (!item) return;
+
+            document.getElementById('detail-author').textContent = item.author || '나';
+            document.getElementById('detail-date').textContent = item.date;
+            document.getElementById('detail-mood').textContent = item.mood || '😊';
+            document.getElementById('detail-title').textContent = item.title || '';
+            document.getElementById('detail-memo').textContent = item.memo || '';
+
+            const placeWrap = document.getElementById('detail-place-wrap');
+            if (item.place) {
+                document.getElementById('detail-place').textContent = item.place;
+                placeWrap.classList.remove('hidden');
+            } else {
+                placeWrap.classList.add('hidden');
+            }
+
+            const photoBox = document.getElementById('detail-photo-box');
+            if (item.photo) {
+                document.getElementById('detail-photo').src = item.photo;
+                photoBox.classList.remove('hidden');
+            } else {
+                photoBox.classList.add('hidden');
+            }
+
+            document.getElementById('detail-delete-btn').onclick = () => {
+                deleteRecord(item.id);
+                closeDiaryDetail();
+            };
+
+            document.getElementById('diary-detail-modal').classList.remove('hidden');
+        }
+
+        function closeDiaryDetail() {
+            document.getElementById('diary-detail-modal').classList.add('hidden');
+        }
+
+        // ==================== 가계부 카테고리 & 작성자 선택 ====================
+        function setQuickAuthor(author) {
+            quickAuthor = author === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('q-author-me');
+            const bfBtn = document.getElementById('q-author-bf');
+            if (author !== 'partner') {
+                meBtn.className = 'px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white';
+                bfBtn.className = 'px-2.5 py-0.5 rounded-sm text-zinc-500';
+            } else {
+                bfBtn.className = 'px-2.5 py-0.5 rounded-sm bg-zinc-800 text-white';
+                meBtn.className = 'px-2.5 py-0.5 rounded-sm text-zinc-500';
+            }
+        }
+
+        function selectQuickCat(cat) {
+            quickCategory = cat;
+            const catColors = {
+                '교통비': 'bg-zinc-800 text-white font-bold border border-zinc-600',
+                '식비': 'bg-amber-900/50 text-amber-200 font-bold border border-amber-700/60',
+                '데이트': 'bg-rose-900/50 text-rose-200 font-bold border border-rose-700/60',
+                '쇼핑': 'bg-purple-900/50 text-purple-200 font-bold border border-purple-700/60',
+                '숙박/기타': 'bg-emerald-900/50 text-emerald-200 font-bold border border-emerald-700/60'
+            };
+            ['교통비', '식비', '데이트', '쇼핑', '숙박/기타'].forEach(c => {
+                const btn = document.getElementById(`qcat-${c}`);
+                if (!btn) return;
+                if (c === cat) {
+                    btn.className = `qcat-btn py-2 rounded-sm text-xs ${catColors[c]}`;
+                } else {
+                    btn.className = 'qcat-btn py-2 rounded-sm text-xs font-medium text-zinc-500';
+                }
+            });
+        }
+
+        function saveQuickExpense() {
+            const amount = Number(document.getElementById('quick-exp-amount').value);
+            const memo = document.getElementById('quick-exp-memo').value.trim() || quickCategory;
+            const date = selectedDateStr;
+
+            if (!amount || amount <= 0) {
+                showToast('금액을 입력해주세요.');
+                return;
+            }
+
+            const newRec = {
+                id: Date.now(),
+                date,
+                endDate: date,
+                city: '지출',
+                type: '지출',
+                title: memo,
+                time: '',
+                amount,
+                category: quickCategory,
+                memo,
+                author: quickAuthor,
+                photo: ''
+            };
+            records.unshift(newRec);
+
+            saveToStorage();
+            pushToGoogleSheet();
+            document.getElementById('quick-exp-amount').value = '';
+            document.getElementById('quick-exp-memo').value = '';
+            renderLedger();
+            closeLedgerModal();
+            showToast('지출이 등록되었습니다.');
+        }
+
+        function openLedgerModal(dateStr) {
+            selectedDateStr = dateStr;
+            const amountInput = document.getElementById('quick-exp-amount');
+            const memoInput = document.getElementById('quick-exp-memo');
+            if (amountInput) amountInput.value = '';
+            if (memoInput) memoInput.value = '';
+            renderLedgerDayDetail();
+            const modal = document.getElementById('ledger-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeLedgerModal() {
+            const modal = document.getElementById('ledger-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function renderLedger() {
+            const summaryLabelEl = document.getElementById('ledger-summary-label');
+            const totalExpEl = document.getElementById('total-month-expense');
+            const transportSumEl = document.getElementById('cat-transport-sum');
+            const otherSumEl = document.getElementById('cat-other-sum');
+            const grid = document.getElementById('ledger-calendar-grid');
+            if (!summaryLabelEl || !grid) return;
+
+            const monthLabel = `${currentYear}년 ${currentMonth + 1}월`;
+            const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+            summaryLabelEl.textContent = `${monthLabel} 지출`;
+
+            let monthTotal = 0;
+            let transportSum = 0;
+            let otherSum = 0;
+
+            records.forEach(r => {
+                const amt = Number(r.amount) || 0;
+                if (amt > 0 && r.date && r.date.startsWith(monthPrefix)) {
+                    monthTotal += amt;
+                    if (r.category === '교통비') transportSum += amt;
+                    else otherSum += amt;
+                }
+            });
+
+            if (totalExpEl) totalExpEl.textContent = `${monthTotal.toLocaleString()}원`;
+            if (transportSumEl) transportSumEl.textContent = `${transportSum.toLocaleString()}원`;
+            if (otherSumEl) otherSumEl.textContent = `${otherSum.toLocaleString()}원`;
+
+            grid.innerHTML = '';
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const totalCells = firstDay + daysInMonth;
+            const trailingEmpty = (7 - (totalCells % 7)) % 7;
+
+            for (let i = 0; i < firstDay; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'min-h-[84px] bg-zinc-950/30';
+                grid.appendChild(emptyCell);
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const dayOfWeek = new Date(currentYear, currentMonth, d).getDay();
+                const holidayName = getHolidayName(dateStr);
+                const daySum = records
+                    .filter(r => r.date === dateStr)
+                    .reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
+
+                const isToday = dateStr === '2026-12-16';
+                const amtLabel = daySum > 0 ? `${daySum.toLocaleString()}` : '';
+
+                let numColor = 'text-zinc-300';
+                if (dayOfWeek === 6) numColor = 'text-blue-400';
+                if (dayOfWeek === 0 || holidayName) numColor = 'text-rose-400';
+
+                const dayNumHtml = isToday
+                    ? `<span class="today-badge px-1.5 h-4 rounded-sm bg-zinc-100 text-zinc-950 text-[10px] font-extrabold flex items-center justify-center">${d}</span>`
+                    : `<span class="text-[11px] font-semibold ${numColor}">${d}</span>`;
+
+                const cell = document.createElement('div');
+                cell.className = 'min-h-[84px] p-1.5 flex flex-col justify-between cursor-pointer select-none transition active:bg-zinc-800/40';
+                cell.innerHTML = `
+                    <div class="flex items-center justify-center h-4 pointer-events-none">
+                        ${dayNumHtml}
+                    </div>
+                    <div class="flex-1 flex items-center justify-center my-0.5 pointer-events-none">
+                        ${amtLabel ? `<span class="text-[10px] font-extrabold text-emerald-400 tabular-nums tracking-tight truncate">${amtLabel}</span>` : ''}
+                    </div>
+                    <div class="h-3 flex items-center justify-center pointer-events-none">
+                        ${holidayName ? `<span class="text-[8px] text-rose-400/90 truncate leading-none">${holidayName}</span>` : ''}
+                    </div>
+                `;
+                cell.addEventListener('click', () => openLedgerModal(dateStr));
+                grid.appendChild(cell);
+            }
+
+            for (let i = 0; i < trailingEmpty; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'min-h-[84px] bg-zinc-950/30';
+                grid.appendChild(emptyCell);
+            }
+
+            renderLedgerDayDetail();
+        }
+
+        function renderLedgerDayDetail() {
+            const [y, m, d] = selectedDateStr.split('-');
+            document.getElementById('ledger-modal-date-title').textContent = `${y}년 ${Number(m)}월 ${Number(d)}일`;
+            const dayItems = records.filter(r => r.date === selectedDateStr && (Number(r.amount) || 0) > 0);
+            const sum = dayItems.reduce((acc, cur) => acc + Number(cur.amount), 0);
+            document.getElementById('ledger-selected-date-sum').textContent = `${sum.toLocaleString()}원`;
+
+            const container = document.getElementById('ledger-day-detail-list');
+            if (dayItems.length === 0) {
+                container.innerHTML = `<p class="text-[11px] text-zinc-500 py-3 text-center">내역 없음</p>`;
+                return;
+            }
+
+            const catBadgeColors = {
+                '교통비': 'bg-zinc-800 text-zinc-200',
+                '식비': 'bg-amber-950 text-amber-300',
+                '데이트': 'bg-rose-950 text-rose-300',
+                '쇼핑': 'bg-purple-950 text-purple-300',
+                '숙박/기타': 'bg-emerald-950 text-emerald-300'
+            };
+
+            container.innerHTML = dayItems.map(item => {
+                const catClass = catBadgeColors[item.category] || 'bg-emerald-950 text-emerald-300';
+                return `
+                    <div class="flex items-center justify-between px-3 py-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-zinc-800 text-zinc-300 font-bold shrink-0">${item.author || '나'}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded-sm font-bold shrink-0 ${catClass}">${item.category || '기타'}</span>
+                            <span class="text-xs text-zinc-200 truncate">${item.memo || item.title}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs font-extrabold text-white tabular-nums">${Number(item.amount).toLocaleString()}원</span>
+                            <button onclick="deleteRecord(${item.id})" class="text-zinc-600 hover:text-rose-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function resetToInitialData() {
+            records = JSON.parse(JSON.stringify(INITIAL_RECORDS));
+            saveToStorage();
+            await pushToGoogleSheet();
+            currentYear = 2026;
+            currentMonth = 11;
+            renderCalendar();
+            renderDiaryFeed();
+            renderLedger();
+            renderMemos();
+            showToast('초기 데이터로 복원되었습니다.');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+    </script>
+</body>
+</html>
