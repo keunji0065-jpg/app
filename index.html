@@ -413,19 +413,33 @@
                 </div>
                 <input id="diary-place" type="text" placeholder="장소 (선택)" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
                 <div class="space-y-1.5">
-                    <div class="flex items-center gap-2">
-                        <input id="diary-mood" type="text" value="😊" placeholder="폰 키보드로 이모티콘 입력" oninput="renderMoodChips(this.value)" class="w-14 h-9 rounded-xl bg-zinc-950 border border-zinc-800 text-lg text-center text-white focus:outline-none focus:border-[#2b90f5] shrink-0">
-                        <span class="text-[11px] text-zinc-400">직접 입력하거나 아래에서 선택하세요</span>
-                    </div>
+                    <input id="diary-mood" type="hidden" value="😊">
                     <div id="diary-mood-chips" class="flex flex-wrap gap-1.5"></div>
                 </div>
-                <div id="diary-photo-dropzone" onclick="document.getElementById('diary-photo-input').click()" class="py-6 rounded-xl border border-dashed border-zinc-700 text-center text-xs text-zinc-400 cursor-pointer">
-                    사진 첨부 (터치)
+                <div id="diary-photo-dropzone" class="w-full">
+                    <label for="diary-photo-input" class="w-full py-6 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 flex flex-col items-center justify-center gap-1.5 text-zinc-400 cursor-pointer hover:border-[#2b90f5] transition">
+                        <i class="fa-regular fa-image text-xl"></i>
+                        <span class="text-xs font-bold">사진 추가 (1:1 / 4:5 조절 가능)</span>
+                    </label>
+                    <input id="diary-photo-input" type="file" accept="image/*" onchange="handleDiaryPhoto(event)" class="hidden">
                 </div>
-                <input id="diary-photo-input" type="file" accept="image/*" onchange="handleDiaryPhoto(event)" class="hidden">
-                <div id="diary-photo-preview-wrap" class="hidden relative">
-                    <img id="diary-photo-preview" src="" class="w-full max-h-48 object-cover rounded-xl">
-                    <button type="button" onclick="clearDiaryPhoto()" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
+                <div id="diary-photo-preview-wrap" class="hidden relative space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <button id="crop-ratio-1-1" type="button" onclick="setDiaryCropRatio('1:1')" class="px-2.5 py-1 rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-bold text-zinc-400 transition">1:1</button>
+                            <button id="crop-ratio-4-5" type="button" onclick="setDiaryCropRatio('4:5')" class="px-2.5 py-1 rounded-lg border border-[#2b90f5] bg-[#2b90f5]/15 text-[11px] font-bold text-[#2b90f5] transition">4:5</button>
+                        </div>
+                        <button type="button" onclick="clearDiaryPhoto()" class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 text-[11px] font-bold">사진 제거</button>
+                    </div>
+                    <div id="diary-crop-stage" class="relative w-full aspect-[4/5] bg-black rounded-xl overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing border border-zinc-800">
+                        <img id="diary-photo-preview" src="" draggable="false" class="absolute top-1/2 left-1/2 max-w-none pointer-events-none">
+                    </div>
+                    <div class="flex items-center gap-2 px-1">
+                        <i class="fa-solid fa-magnifying-glass-minus text-xs text-zinc-400"></i>
+                        <input id="diary-crop-zoom" type="range" min="1" max="3" step="0.01" value="1" oninput="updateDiaryCropTransform()" class="flex-1 accent-[#2b90f5]">
+                        <i class="fa-solid fa-magnifying-glass-plus text-xs text-zinc-400"></i>
+                    </div>
+                    <p class="text-[10px] text-zinc-500 text-center">사진을 드래그해서 위치를 맞추고, 슬라이더로 확대/축소하세요</p>
                 </div>
                 <input id="diary-title" type="text" placeholder="제목" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
                 <textarea id="diary-memo" rows="3" placeholder="내용을 입력하세요" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"></textarea>
@@ -480,6 +494,18 @@
         let commentAuthorMap = {};
         let pendingConfirmAction = null;
         let tempDiaryPhotoBase64 = '';
+        let diaryCropState = {
+            img: null,
+            ratio: '4:5',
+            zoom: 1,
+            offsetX: 0,
+            offsetY: 0,
+            baseScale: 1,
+            isDragging: false,
+            startX: 0,
+            startY: 0,
+            isDirty: false
+        };
         let uidCounter = Date.now();
         function nextUniqueId() { return ++uidCounter; }
 
@@ -1071,7 +1097,7 @@
                             <button type="button" onclick="deleteRecord(${item.id})" class="text-zinc-400 hover:text-rose-500" title="삭제"><i class="fa-solid fa-trash-can text-xs"></i></button>
                         </div>
                     </div>
-                    ${item.photo ? `<img src="${item.photo}" class="w-full h-auto block">` : ''}
+                    ${item.photo ? `<img src="${item.photo}" class="w-full aspect-square object-cover block">` : ''}
                     ${item.title ? `<h4 class="px-4 text-sm font-extrabold text-white">${item.title}</h4>` : ''}
                     ${item.memo ? `<p class="px-4 text-xs text-zinc-300 whitespace-pre-line">${item.memo}</p>` : ''}
                     <div class="px-4 pt-2 space-y-2">
@@ -1435,12 +1461,143 @@
         }
         function clearDiaryPhoto() {
             tempDiaryPhotoBase64 = '';
+            diaryCropState = {
+                img: null,
+                ratio: diaryCropState.ratio || '4:5',
+                zoom: 1,
+                offsetX: 0,
+                offsetY: 0,
+                baseScale: 1,
+                isDragging: false,
+                startX: 0,
+                startY: 0,
+                isDirty: false
+            };
             const input = document.getElementById('diary-photo-input');
             const wrap = document.getElementById('diary-photo-preview-wrap');
             const drop = document.getElementById('diary-photo-dropzone');
+            const zoomEl = document.getElementById('diary-crop-zoom');
             if (input) input.value = '';
+            if (zoomEl) zoomEl.value = '1';
             if (wrap) wrap.classList.add('hidden');
             if (drop) drop.classList.remove('hidden');
+        }
+        function setDiaryCropRatio(ratio) {
+            diaryCropState.ratio = ratio;
+            const stage = document.getElementById('diary-crop-stage');
+            const btn11 = document.getElementById('crop-ratio-1-1');
+            const btn45 = document.getElementById('crop-ratio-4-5');
+            if (stage) {
+                stage.classList.toggle('aspect-square', ratio === '1:1');
+                stage.classList.toggle('aspect-[4/5]', ratio === '4:5');
+            }
+            if (btn11 && btn45) {
+                btn11.className = ratio === '1:1'
+                    ? 'px-2.5 py-1 rounded-lg border border-[#2b90f5] bg-[#2b90f5]/15 text-[11px] font-bold text-[#2b90f5] transition'
+                    : 'px-2.5 py-1 rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-bold text-zinc-400 transition';
+                btn45.className = ratio === '4:5'
+                    ? 'px-2.5 py-1 rounded-lg border border-[#2b90f5] bg-[#2b90f5]/15 text-[11px] font-bold text-[#2b90f5] transition'
+                    : 'px-2.5 py-1 rounded-lg border border-zinc-700 bg-zinc-900 text-[11px] font-bold text-zinc-400 transition';
+            }
+            if (diaryCropState.img) {
+                diaryCropState.offsetX = 0;
+                diaryCropState.offsetY = 0;
+                diaryCropState.isDirty = true;
+                updateDiaryCropTransform();
+            }
+        }
+        function updateDiaryCropTransform() {
+            const stage = document.getElementById('diary-crop-stage');
+            const preview = document.getElementById('diary-photo-preview');
+            const zoomEl = document.getElementById('diary-crop-zoom');
+            const img = diaryCropState.img;
+            if (!stage || !preview || !img) return;
+            const sw = stage.clientWidth;
+            const sh = stage.clientHeight;
+            if (!sw || !sh) return;
+
+            const zoom = zoomEl ? Number(zoomEl.value) || 1 : diaryCropState.zoom;
+            diaryCropState.zoom = zoom;
+
+            // 빈 여백이 생기지 않도록 스테이지를 가득 채우는 최소 배율 계산
+            const baseScale = Math.max(sw / img.width, sh / img.height);
+            diaryCropState.baseScale = baseScale;
+            const totalScale = baseScale * zoom;
+            const dispW = img.width * totalScale;
+            const dispH = img.height * totalScale;
+
+            const maxX = Math.max(0, (dispW - sw) / 2);
+            const maxY = Math.max(0, (dispH - sh) / 2);
+            diaryCropState.offsetX = Math.max(-maxX, Math.min(maxX, diaryCropState.offsetX));
+            diaryCropState.offsetY = Math.max(-maxY, Math.min(maxY, diaryCropState.offsetY));
+
+            preview.style.width = `${dispW}px`;
+            preview.style.height = `${dispH}px`;
+            preview.style.transform = `translate(calc(-50% + ${diaryCropState.offsetX}px), calc(-50% + ${diaryCropState.offsetY}px))`;
+        }
+        function initDiaryCropEvents() {
+            const stage = document.getElementById('diary-crop-stage');
+            if (!stage || stage.dataset.cropBound) return;
+            stage.dataset.cropBound = '1';
+
+            const onStart = (x, y) => {
+                if (!diaryCropState.img) return;
+                diaryCropState.isDragging = true;
+                diaryCropState.startX = x - diaryCropState.offsetX;
+                diaryCropState.startY = y - diaryCropState.offsetY;
+            };
+            const onMove = (x, y) => {
+                if (!diaryCropState.isDragging) return;
+                diaryCropState.offsetX = x - diaryCropState.startX;
+                diaryCropState.offsetY = y - diaryCropState.startY;
+                diaryCropState.isDirty = true;
+                updateDiaryCropTransform();
+            };
+            const onEnd = () => { diaryCropState.isDragging = false; };
+
+            stage.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            stage.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            stage.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && diaryCropState.isDragging) {
+                    e.preventDefault();
+                    onMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: false });
+            stage.addEventListener('touchend', onEnd);
+        }
+        function exportCroppedDiaryPhoto() {
+            const stage = document.getElementById('diary-crop-stage');
+            const img = diaryCropState.img;
+            if (!stage || !img) return tempDiaryPhotoBase64;
+            const sw = stage.clientWidth;
+            const sh = stage.clientHeight;
+            const targetW = 1080;
+            const targetH = diaryCropState.ratio === '1:1' ? 1080 : 1350;
+
+            const totalScale = diaryCropState.baseScale * diaryCropState.zoom;
+            const dispW = img.width * totalScale;
+            const dispH = img.height * totalScale;
+            const ratioX = targetW / sw;
+            const ratioY = targetH / sh;
+
+            const drawW = dispW * ratioX;
+            const drawH = dispH * ratioY;
+            const drawX = (targetW - drawW) / 2 + diaryCropState.offsetX * ratioX;
+            const drawY = (targetH - drawH) / 2 + diaryCropState.offsetY * ratioY;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+            return canvas.toDataURL('image/jpeg', 0.85);
         }
         function handleDiaryPhoto(e) {
             const file = e.target.files && e.target.files[0];
@@ -1449,25 +1606,22 @@
             reader.onload = function (evt) {
                 const img = new Image();
                 img.onload = function () {
-                    // 구글 드라이브 저장 방식이므로 고화질(최대 1280px, 화질 0.85)로 선명하게 압축
-                    const maxSize = 1280;
-                    const quality = 0.85;
-                    let w = img.width, h = img.height;
-                    if (w > maxSize || h > maxSize) {
-                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
-                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.clearRect(0, 0, w, h);
-                    ctx.drawImage(img, 0, 0, w, h);
+                    diaryCropState.img = img;
+                    diaryCropState.zoom = 1;
+                    diaryCropState.offsetX = 0;
+                    diaryCropState.offsetY = 0;
+                    diaryCropState.isDirty = true;
+                    const zoomEl = document.getElementById('diary-crop-zoom');
+                    if (zoomEl) zoomEl.value = '1';
 
-                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', quality);
-                    document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
+                    const preview = document.getElementById('diary-photo-preview');
+                    preview.src = evt.target.result;
+                    tempDiaryPhotoBase64 = evt.target.result;
                     document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
                     document.getElementById('diary-photo-dropzone').classList.add('hidden');
+                    setDiaryCropRatio(diaryCropState.ratio || '4:5');
+                    initDiaryCropEvents();
+                    requestAnimationFrame(() => updateDiaryCropTransform());
                 };
                 img.src = evt.target.result;
             };
@@ -1507,6 +1661,9 @@
             }
 
             let photoToSave = tempDiaryPhotoBase64;
+            if (diaryCropState.img && diaryCropState.isDirty) {
+                photoToSave = exportCroppedDiaryPhoto();
+            }
             const targetId = editingDiaryId !== null ? editingDiaryId : nextUniqueId();
 
             if (photoToSave && photoToSave.startsWith('data:image')) {
