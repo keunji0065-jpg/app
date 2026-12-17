@@ -143,7 +143,9 @@
         html.light .today-badge,
         html.light .bg-\[\#2b90f5\],
         html.light .bg-pink-500,
-        html.light .bg-sky-500 {
+        html.light .bg-sky-500,
+        html.light #toast,
+        html.light .bg-rose-500 {
             color: #ffffff !important;
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -433,6 +435,17 @@
 
         <!-- 토스트 알림 -->
         <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold opacity-0 pointer-events-none transition duration-200 whitespace-nowrap"></div>
+
+        <!-- 삭제 확인 모달 -->
+        <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+            <div class="w-full max-w-[300px] bg-[#111114] border border-zinc-800 rounded-2xl p-5 space-y-4 text-center shadow-xl">
+                <p id="confirm-modal-message" class="text-sm font-bold text-white">정말 삭제할까요?</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">취소</button>
+                    <button id="confirm-modal-ok-btn" type="button" onclick="executeConfirmAction()" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-extrabold">삭제</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -464,6 +477,8 @@
         let quickAuthor = userNames.me;
         let diaryAuthor = userNames.me;
         let memoAuthor = userNames.me;
+        let commentAuthorMap = {};
+        let pendingConfirmAction = null;
         let tempDiaryPhotoBase64 = '';
         let uidCounter = Date.now();
         function nextUniqueId() { return ++uidCounter; }
@@ -846,262 +861,13 @@
             `).join('');
         }
         function deleteRecord(id) {
-            records = records.filter(r => r.id !== id);
-            if (editingScheduleId === id) resetScheduleForm();
-            saveToStorage(); pushToGoogleSheet();
-            renderCalendar(); renderModalRecords(); renderMemos(); renderDiaryFeed(); renderLedger();
-            showToast('삭제되었습니다.');
-        }
-
-        // ==================== 메모 ====================
-        function setMemoAuthor(a) {
-            memoAuthor = a === 'partner' ? userNames.partner : userNames.me;
-            document.getElementById('m-author-me').className = a !== 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
-            document.getElementById('m-author-bf').className = a === 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
-        }
-        function openMemoComposer() {
-            document.getElementById('memo-box-title').value = '';
-            const wrap = document.getElementById('memo-sub-inputs-wrap');
-            wrap.innerHTML = ''; appendMemoSubInput(); appendMemoSubInput();
-            setMemoAuthor('me'); document.getElementById('memo-modal').classList.remove('hidden');
-        }
-        function closeMemoComposer() { document.getElementById('memo-modal').classList.add('hidden'); }
-        function appendMemoSubInput() {
-            const row = document.createElement('div');
-            row.className = 'flex items-center gap-1.5';
-            row.innerHTML = `<input type="text" placeholder="하위 체크 항목 입력" class="memo-sub-field flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"><button type="button" onclick="this.parentElement.remove()" class="w-7 h-7 text-zinc-400"><i class="fa-solid fa-xmark text-xs"></i></button>`;
-            document.getElementById('memo-sub-inputs-wrap').appendChild(row);
-        }
-        function saveMemoBox() {
-            const title = document.getElementById('memo-box-title').value.trim();
-            const subs = Array.from(document.querySelectorAll('.memo-sub-field')).map(el => el.value.trim()).filter(Boolean);
-            if (!title && subs.length === 0) return showToast('제목이나 항목을 입력해주세요.');
-            const boxTitle = title || '메모';
-            const items = (subs.length ? subs : [boxTitle]).map(text => ({ id: nextUniqueId(), text, done: false }));
-            records.unshift({ id: nextUniqueId(), date: selectedDateStr, city: '메모', type: '메모', title: boxTitle, color: 'yellow', items, author: memoAuthor });
-            saveToStorage(); pushToGoogleSheet(); closeMemoComposer(); renderMemos(); showToast('메모가 저장되었습니다.');
-        }
-        function addSubItemToBox(boxId) {
-            const input = document.getElementById(`quick-sub-input-${boxId}`);
-            const text = input ? input.value.trim() : '';
-            if (!text) return;
-            const box = records.find(r => r.id === boxId);
-            if (!box) return;
-            if (!Array.isArray(box.items)) box.items = [];
-            box.items.push({ id: nextUniqueId(), text, done: false });
-            saveToStorage(); pushToGoogleSheet(); renderMemos();
-        }
-        function toggleMemoSubCheck(boxId, subId) {
-            const box = records.find(r => r.id === boxId);
-            const sub = box && box.items ? box.items.find(i => i.id === subId) : null;
-            if (!sub) return;
-            sub.done = !sub.done; saveToStorage(); pushToGoogleSheet(); renderMemos();
-        }
-        function deleteMemoSubItem(boxId, subId) {
-            const box = records.find(r => r.id === boxId);
-            if (!box || !box.items) return;
-            box.items = box.items.filter(i => i.id !== subId);
-            if (box.items.length === 0) records = records.filter(r => r.id !== boxId);
-            saveToStorage(); pushToGoogleSheet(); renderMemos();
-        }
-        function clearDoneMemos() {
-            records.forEach(r => { if (r.type === '메모' && Array.isArray(r.items)) r.items = r.items.filter(i => !i.done); });
-            records = records.filter(r => !(r.type === '메모' && Array.isArray(r.items) && r.items.length === 0));
-            saveToStorage(); pushToGoogleSheet(); renderMemos(); showToast('완료된 항목을 정리했습니다.');
-        }
-        function renderMemos() {
-            const c = document.getElementById('memo-checklist-container');
-            const lbl = document.getElementById('memo-count-label');
-            if (!c) return;
-            const boxes = records.filter(r => r.type === '메모');
-            let remain = 0;
-            boxes.forEach(b => { if (Array.isArray(b.items)) remain += b.items.filter(i => !i.done).length; });
-            if (lbl) lbl.textContent = `메모 박스 ${boxes.length} · 남은 항목 ${remain}`;
-            if (boxes.length === 0) { c.innerHTML = '<div class="py-16 text-center text-xs text-zinc-500">우측 하단 + 버튼을 눌러 메모를 추가해보세요.</div>'; return; }
-            c.innerHTML = boxes.map(box => `
-                <div class="bg-[#111114] border border-zinc-800 rounded-2xl p-4 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-[#fde047] text-slate-950">${box.title}</span>
-                        <button type="button" onclick="deleteRecord(${box.id})" class="text-zinc-400 hover:text-rose-500"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                    </div>
-                    <div class="space-y-1">
-                        ${(box.items || []).map(sub => `
-                            <div class="flex items-center justify-between gap-2">
-                                <button type="button" onclick="toggleMemoSubCheck(${box.id}, ${sub.id})" class="flex items-center gap-2 text-left flex-1">
-                                    <span class="w-4 h-4 rounded border flex items-center justify-center ${sub.done ? 'bg-[#2b90f5] border-[#2b90f5] text-white' : 'border-zinc-500'}">${sub.done ? '<i class="fa-solid fa-check text-[9px]"></i>' : ''}</span>
-                                    <span class="text-xs ${sub.done ? 'line-through text-zinc-500' : 'text-white'}">${sub.text}</span>
-                                </button>
-                                <button type="button" onclick="deleteMemoSubItem(${box.id}, ${sub.id})" class="text-zinc-500 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                            </div>
-                        `).join('')}
-                    </div>
-                    <div class="flex items-center gap-1 pt-1">
-                        <input id="quick-sub-input-${box.id}" onkeydown="if(event.key==='Enter'){addSubItemToBox(${box.id});}" type="text" placeholder="+ 항목 추가" class="flex-1 bg-transparent text-xs text-white focus:outline-none">
-                        <button type="button" onclick="addSubItemToBox(${box.id})" class="text-[11px] font-bold text-[#2b90f5]">추가</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        // ==================== 기록 ====================
-        let isDiaryTimelineOpen = false;
-        function getSortedDiaryItems() { return records.filter(r => r.type === '일기').sort((a, b) => a.date !== b.date ? b.date.localeCompare(a.date) : b.id - a.id); }
-        function renderDiaryFeed() {
-            const items = getSortedDiaryItems();
-            const countEl = document.getElementById('diary-count-label');
-            if (countEl) countEl.textContent = isDiaryTimelineOpen ? '게시물' : `게시물 ${items.length}`;
-            const grid = document.getElementById('diary-feed-list');
-            if (!grid) return;
-            if (items.length === 0) { grid.innerHTML = '<div class="col-span-3 py-16 text-center text-xs text-zinc-500">기록 없음</div>'; return; }
-            grid.innerHTML = items.map(item => {
-                const [, m, d] = item.date.split('-');
-                return item.photo
-                    ? `<div onclick="openDiaryTimeline(${item.id})" class="relative aspect-square bg-zinc-900 overflow-hidden cursor-pointer"><img src="${item.photo}" class="w-full h-full object-cover"><span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-black/55 text-white text-[10px] font-bold">${Number(m)}.${Number(d)}</span></div>`
-                    : `<div onclick="openDiaryTimeline(${item.id})" class="aspect-square bg-zinc-900/90 border border-zinc-800 p-2 flex flex-col justify-between cursor-pointer"><span class="text-[10px] font-bold text-zinc-400">${Number(m)}.${Number(d)}</span><p class="text-[11px] font-bold text-zinc-200 line-clamp-3">${item.title || item.memo}</p></div>`;
-            }).join('');
-        }
-        function openDiaryTimeline(id) {
-            isDiaryTimelineOpen = true;
-            document.getElementById('diary-feed-list').classList.add('hidden');
-            document.getElementById('diary-timeline-list').classList.remove('hidden');
-            document.getElementById('diary-back-grid-btn').classList.remove('hidden');
-            document.getElementById('diary-timeline-list').innerHTML = getSortedDiaryItems().map(item => `
-                <article id="diary-post-${item.id}" class="py-3 space-y-2">
-                    <div class="px-4 flex items-center justify-between">
-                        <span class="text-xs font-bold text-zinc-400">${item.date} · ${item.author || userNames.me} ${item.mood || ''}${item.place ? ` · ${item.place}` : ''}</span>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="openDiaryEdit(${item.id})" class="text-zinc-400 hover:text-[#2b90f5]" title="수정"><i class="fa-solid fa-pen text-xs"></i></button>
-                            <button type="button" onclick="deleteRecord(${item.id})" class="text-zinc-400 hover:text-rose-500" title="삭제"><i class="fa-solid fa-trash-can text-xs"></i></button>
-                        </div>
-                    </div>
-                    ${item.photo ? `<img src="${item.photo}" class="w-full h-auto block">` : ''}
-                    ${item.title ? `<h4 class="px-4 text-sm font-extrabold text-white">${item.title}</h4>` : ''}
-                    ${item.memo ? `<p class="px-4 text-xs text-zinc-300 whitespace-pre-line">${item.memo}</p>` : ''}
-                </article>
-            `).join('');
-            const el = document.getElementById(`diary-post-${id}`);
-            if (el) el.scrollIntoView({ block: 'start' });
-        }
-        function closeDiaryTimeline() {
-            isDiaryTimelineOpen = false;
-            document.getElementById('diary-timeline-list').classList.add('hidden');
-            document.getElementById('diary-feed-list').classList.remove('hidden');
-            document.getElementById('diary-back-grid-btn').classList.add('hidden');
-        }
-        function openDiaryComposer() {
-            editingDiaryId = null;
-            document.getElementById('diary-date').value = selectedDateStr;
-            document.getElementById('diary-place').value = '';
-            document.getElementById('diary-title').value = '';
-            document.getElementById('diary-memo').value = '';
-            setDiaryAuthor('me'); renderMoodChips('😊'); clearDiaryPhoto();
-            document.getElementById('diary-modal').classList.remove('hidden');
-        }
-        function openDiaryEdit(id) {
-            const item = records.find(r => r.id === id);
-            if (!item) return;
-            editingDiaryId = id;
-            document.getElementById('diary-date').value = item.date || selectedDateStr;
-            document.getElementById('diary-place').value = item.place || '';
-            document.getElementById('diary-title').value = item.title || '';
-            document.getElementById('diary-memo').value = item.memo || '';
-            const isPartner = item.author === userNames.partner || item.author === '남친';
-            setDiaryAuthor(isPartner ? 'partner' : 'me');
-            renderMoodChips(item.mood || '😊');
-            if (item.photo) {
-                tempDiaryPhotoBase64 = item.photo;
-                document.getElementById('diary-photo-preview').src = item.photo;
-                document.getElementById('diary-photo-dropzone').classList.add('hidden');
-                document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
-            } else {
-                clearDiaryPhoto();
-            }
-            document.getElementById('diary-modal').classList.remove('hidden');
-        }
-        function closeDiaryComposer() {
-            editingDiaryId = null;
-            document.getElementById('diary-modal').classList.add('hidden');
-        }
-        function setDiaryAuthor(a) {
-            diaryAuthor = a === 'partner' ? userNames.partner : userNames.me;
-            document.getElementById('d-author-me').className = a !== 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
-            document.getElementById('d-author-bf').className = a === 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
-        }
-        function handleDiaryPhoto(e) {
-            const file = e.target.files[0]; if (!file) return;
-            const reader = new FileReader();
-            reader.onload = ev => {
-                // 구글 시트 1셀(50,000자) 한도 초과로 저장이 실패하는 문제를 막기 위해 자동 압축
-                const img = new Image();
-                img.onload = () => {
-                    const maxW = 600;
-                    const scale = img.width > maxW ? (maxW / img.width) : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', 0.6);
-                    document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
-                    document.getElementById('diary-photo-dropzone').classList.add('hidden');
-                    document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
-                };
-                img.src = ev.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-        function clearDiaryPhoto() {
-            tempDiaryPhotoBase64 = '';
-            document.getElementById('diary-photo-input').value = '';
-            document.getElementById('diary-photo-preview-wrap').classList.add('hidden');
-            document.getElementById('diary-photo-dropzone').classList.remove('hidden');
-        }
-        function saveDiaryPost() {
-            const date = document.getElementById('diary-date').value || selectedDateStr;
-            const place = document.getElementById('diary-place').value.trim();
-            const mood = document.getElementById('diary-mood').value || '😊';
-            const title = document.getElementById('diary-title').value.trim();
-            const memo = document.getElementById('diary-memo').value.trim();
-            if (!title && !memo && !tempDiaryPhotoBase64) return showToast('사진이나 내용을 입력해주세요.');
-
-            if (editingDiaryId !== null) {
-                const target = records.find(r => r.id === editingDiaryId);
-                if (target) {
-                    target.date = date;
-                    target.endDate = date;
-                    target.title = title || '오늘의 기록';
-                    target.memo = memo;
-                    target.place = place;
-                    target.mood = mood;
-                    target.author = diaryAuthor;
-                    target.photo = tempDiaryPhotoBase64;
-                }
-                const editedId = editingDiaryId;
-                saveToStorage(); pushToGoogleSheet(); closeDiaryComposer(); renderDiaryFeed(); renderCalendar();
-                if (isDiaryTimelineOpen) openDiaryTimeline(editedId);
-                showToast('기록이 수정되었습니다.');
-                return;
-            }
-
-            records.unshift({ id: nextUniqueId(), date, endDate: date, city: '일기', type: '일기', title: title || '오늘의 기록', memo, place, mood, author: diaryAuthor, photo: tempDiaryPhotoBase64 });
-            saveToStorage(); pushToGoogleSheet(); closeDiaryComposer(); renderDiaryFeed(); renderCalendar(); showToast('저장되었습니다.');
-        }
-
-        // ==================== 가계부 ====================
-        function setQuickAuthor(author) {
-            const isPartner = author === 'partner' || author === userNames.partner || author === '남친';
-            quickAuthor = isPartner ? userNames.partner : userNames.me;
-            const meBtn = document.getElementById('q-author-me');
-            const bfBtn = document.getElementById('q-author-bf');
-            if (!meBtn || !bfBtn) return;
-            meBtn.className = !isPartner ? 'px-3 py-1 rounded-lg bg-pink-500 text-white text-xs font-bold transition' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold transition';
-            bfBtn.className = isPartner ? 'px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-bold transition' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold transition';
-        }
-        function selectQuickCat(cat) {
-            quickCategory = cat;
-            ['교통비', '식비', '데이트', '쇼핑', '숙박/기타'].forEach(c => {
-                const btn = document.getElementById(`qcat-${c}`);
-                if (btn) btn.className = c === cat ? 'qcat-btn py-2 rounded-lg text-xs font-bold bg-[#2b90f5] text-white' : 'qcat-btn py-2 rounded-lg text-xs font-medium text-zinc-500';
+            showConfirmModal('정말 삭제할까요?', () => {
+                records = records.filter(r => r.id !== id);
+                if (editingScheduleId === id) resetScheduleForm();
+                saveToStorage(); pushToGoogleSheet();
+                renderCalendar(); renderModalRecords(); renderMemos(); renderDiaryFeed(); renderLedger();
+                if (isDiaryTimelineOpen) openDiaryTimeline();
+                showToast('삭제되었습니다.');
             });
         }
         function saveQuickExpense() {
@@ -1266,55 +1032,484 @@
                 }
             }, { passive: true });
         }
+        function deleteMemoSubItem(boxId, subId) {
+            showConfirmModal('이 항목을 삭제할까요?', () => {
+                const box = records.find(r => r.id === boxId);
+                if (!box || !box.items) return;
+                box.items = box.items.filter(i => i.id !== subId);
+                if (box.items.length === 0) records = records.filter(r => r.id !== boxId);
+                saveToStorage(); pushToGoogleSheet(); renderMemos();
+                showToast('삭제되었습니다.');
+            });
+        }
+        function clearDoneMemos() {
+            showConfirmModal('완료된 항목을 모두 정리할까요?', () => {
+                records.forEach(r => { if (r.type === '메모' && Array.isArray(r.items)) r.items = r.items.filter(i => !i.done); });
+                records = records.filter(r => !(r.type === '메모' && Array.isArray(r.items) && r.items.length === 0));
+                saveToStorage(); pushToGoogleSheet(); renderMemos(); showToast('완료된 항목을 정리했습니다.');
+            });
+        }
+        function openDiaryTimeline(id) {
+            isDiaryTimelineOpen = true;
+            document.getElementById('diary-feed-list').classList.add('hidden');
+            document.getElementById('diary-timeline-list').classList.remove('hidden');
+            document.getElementById('diary-back-grid-btn').classList.remove('hidden');
+            document.getElementById('diary-timeline-list').innerHTML = getSortedDiaryItems().map(item => {
+                const comments = Array.isArray(item.comments) ? item.comments : [];
+                const activeAuthor = commentAuthorMap[item.id] || userNames.me;
+                const isPartnerActive = activeAuthor === userNames.partner || activeAuthor === '남친';
+                return `
+                <article id="diary-post-${item.id}" class="py-3 space-y-2">
+                    <div class="px-4 flex items-center justify-between">
+                        <span class="text-xs font-bold text-zinc-400">${item.date} · ${item.author || userNames.me} ${item.mood || ''}${item.place ? ` · ${item.place}` : ''}</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="openDiaryEdit(${item.id})" class="text-zinc-400 hover:text-[#2b90f5]" title="수정"><i class="fa-solid fa-pen text-xs"></i></button>
+                            <button type="button" onclick="deleteRecord(${item.id})" class="text-zinc-400 hover:text-rose-500" title="삭제"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                        </div>
+                    </div>
+                    ${item.photo ? `<img src="${item.photo}" class="w-full h-auto block">` : ''}
+                    ${item.title ? `<h4 class="px-4 text-sm font-extrabold text-white">${item.title}</h4>` : ''}
+                    ${item.memo ? `<p class="px-4 text-xs text-zinc-300 whitespace-pre-line">${item.memo}</p>` : ''}
+                    <div class="px-4 pt-2 space-y-2">
+                        ${comments.length > 0 ? `
+                        <div class="space-y-1.5 border-t border-zinc-800 pt-2">
+                            ${comments.map(c => {
+                                const isCmtPartner = c.author === userNames.partner || c.author === '남친';
+                                const authorClass = isCmtPartner ? 'text-sky-400' : 'text-pink-400';
+                                return `
+                                <div class="flex items-start justify-between gap-2 text-xs">
+                                    <div class="min-w-0 flex-1 break-words">
+                                        <span class="font-extrabold ${authorClass} mr-1.5">${c.author || userNames.me}</span>
+                                        <span class="text-zinc-200">${c.text}</span>
+                                    </div>
+                                    <button type="button" onclick="deleteDiaryComment(${item.id}, ${c.id})" class="text-zinc-500 hover:text-rose-500 shrink-0 text-[11px]"><i class="fa-solid fa-xmark"></i></button>
+                                </div>`;
+                            }).join('')}
+                        </div>` : ''}
+                        <div class="flex items-center gap-1.5 pt-1">
+                            <button type="button" onclick="toggleDiaryCommentAuthor(${item.id})" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold shrink-0 border transition ${isPartnerActive ? 'bg-sky-500/15 text-sky-400 border-sky-500/30' : 'bg-pink-500/15 text-pink-400 border-pink-500/30'}" title="눌러서 작성자 변경">${activeAuthor}</button>
+                            <input id="diary-comment-input-${item.id}" type="text" onkeydown="if(event.key==='Enter'){addDiaryComment(${item.id});}" placeholder="댓글 입력..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none focus:border-[#2b90f5]">
+                            <button type="button" onclick="addDiaryComment(${item.id})" class="px-3 py-1.5 rounded-xl bg-[#2b90f5] text-white text-[11px] font-bold shrink-0">등록</button>
+                        </div>
+                    </div>
+                </article>`;
+            }).join('');
+            if (id !== undefined && id !== null) {
+                const el = document.getElementById(`diary-post-${id}`);
+                if (el) el.scrollIntoView({ block: 'start' });
+            }
+        }
+        function toggleDiaryCommentAuthor(postId) {
+            const cur = commentAuthorMap[postId] || userNames.me;
+            const isPartner = cur === userNames.partner || cur === '남친';
+            commentAuthorMap[postId] = isPartner ? userNames.me : userNames.partner;
+            openDiaryTimeline(postId);
+        }
+        function addDiaryComment(postId) {
+            const input = document.getElementById(`diary-comment-input-${postId}`);
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+            const item = records.find(r => r.id === postId);
+            if (!item) return;
+            if (!Array.isArray(item.comments)) item.comments = [];
+            const author = commentAuthorMap[postId] || userNames.me;
+            item.comments.push({ id: nextUniqueId(), author, text });
+            saveToStorage();
+            pushToGoogleSheet();
+            openDiaryTimeline(postId);
+            showToast('댓글이 등록되었습니다.');
+        }
+        function deleteDiaryComment(postId, commentId) {
+            showConfirmModal('이 댓글을 삭제할까요?', () => {
+                const item = records.find(r => r.id === postId);
+                if (!item || !Array.isArray(item.comments)) return;
+                item.comments = item.comments.filter(c => c.id !== commentId);
+                saveToStorage();
+                pushToGoogleSheet();
+                openDiaryTimeline(postId);
+                showToast('댓글이 삭제되었습니다.');
+            });
+        }
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
 
-        // ==================== 사용자 이름 저장 & UI 반영 ====================
+        function showConfirmModal(message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const msgEl = document.getElementById('confirm-modal-message');
+            if (!modal || !msgEl) { onConfirm && onConfirm(); return; }
+            msgEl.textContent = message || '정말 삭제할까요?';
+            pendingConfirmAction = onConfirm;
+            modal.classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            if (modal) modal.classList.add('hidden');
+            pendingConfirmAction = null;
+        }
+        function executeConfirmAction() {
+            const fn = pendingConfirmAction;
+            closeConfirmModal();
+            if (typeof fn === 'function') fn();
+        }
+
         function applyUserNamesToUI() {
-            const nameMeInput = document.getElementById('setting-name-me');
-            const nameBfInput = document.getElementById('setting-name-partner');
-            if (nameMeInput) nameMeInput.value = userNames.me;
-            if (nameBfInput) nameBfInput.value = userNames.partner;
+            const meInput = document.getElementById('setting-name-me');
+            const partnerInput = document.getElementById('setting-name-partner');
+            if (meInput) meInput.value = userNames.me || '강';
+            if (partnerInput) partnerInput.value = userNames.partner || '양';
 
-            ['q-author-me', 'm-author-me', 'd-author-me'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = userNames.me;
-            });
-            ['q-author-bf', 'm-author-bf', 'd-author-bf'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = userNames.partner;
-            });
+            const qMe = document.getElementById('q-author-me');
+            const qBf = document.getElementById('q-author-bf');
+            if (qMe) qMe.textContent = userNames.me || '강';
+            if (qBf) qBf.textContent = userNames.partner || '양';
+
+            const mMe = document.getElementById('m-author-me');
+            const mBf = document.getElementById('m-author-bf');
+            if (mMe) mMe.textContent = userNames.me || '강';
+            if (mBf) mBf.textContent = userNames.partner || '양';
+
+            const dMe = document.getElementById('d-author-me');
+            const dBf = document.getElementById('d-author-bf');
+            if (dMe) dMe.textContent = userNames.me || '강';
+            if (dBf) dBf.textContent = userNames.partner || '양';
         }
 
         function saveCustomUserNames() {
-            const me = (document.getElementById('setting-name-me').value || '').trim() || '강';
-            const partner = (document.getElementById('setting-name-partner').value || '').trim() || '양';
+            const meInput = document.getElementById('setting-name-me');
+            const partnerInput = document.getElementById('setting-name-partner');
+            const me = (meInput && meInput.value.trim()) ? meInput.value.trim() : '강';
+            const partner = (partnerInput && partnerInput.value.trim()) ? partnerInput.value.trim() : '양';
             userNames = { me, partner };
+            quickAuthor = me;
+            memoAuthor = me;
+            diaryAuthor = me;
             localStorage.setItem('couple_tracker_names', JSON.stringify(userNames));
-            quickAuthor = userNames.me;
-            diaryAuthor = userNames.me;
-            memoAuthor = userNames.me;
             applyUserNamesToUI();
+            saveToStorage();
+            pushToGoogleSheet();
             renderLedger();
             renderMemos();
             renderDiaryFeed();
-            showToast(`이름이 '${me}' / '${partner}'(으)로 저장되었습니다.`);
+            showToast('이름이 저장되었습니다.');
         }
 
-        // ==================== 구글 시트 자동 동기화 ====================
         function normalizeRemoteRecords(list) {
             if (!Array.isArray(list)) return [];
-            return list.map((r, idx) => {
-                const rawDate = r.date ? String(r.date) : '';
-                const date = rawDate.includes('T') ? rawDate.slice(0, 10) : rawDate;
-                const rawEnd = r.endDate ? String(r.endDate) : date;
-                const endDate = rawEnd.includes('T') ? rawEnd.slice(0, 10) : rawEnd;
-                return {
-                    ...r,
-                    id: r.id !== undefined && r.id !== null && r.id !== '' ? (isNaN(Number(r.id)) ? r.id : Number(r.id)) : (Date.now() + idx),
-                    date,
-                    endDate: endDate || date,
-                    amount: Number(r.amount) || 0
+            return list.map(item => {
+                if (!item || typeof item !== 'object') return null;
+                const copy = { ...item };
+                if (copy.id === undefined || copy.id === null || copy.id === '') {
+                    copy.id = nextUniqueId();
+                } else if (!isNaN(Number(copy.id))) {
+                    copy.id = Number(copy.id);
+                }
+                if (typeof copy.date === 'string' && copy.date.length >= 10) {
+                    copy.date = copy.date.slice(0, 10);
+                }
+                if (typeof copy.endDate === 'string' && copy.endDate.length >= 10) {
+                    copy.endDate = copy.endDate.slice(0, 10);
+                }
+                if (!copy.endDate && copy.date) copy.endDate = copy.date;
+                if (copy.amount !== undefined) copy.amount = Number(copy.amount) || 0;
+                return copy;
+            }).filter(Boolean);
+        }
+
+        function setQuickAuthor(who) {
+            quickAuthor = who === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('q-author-me');
+            const bfBtn = document.getElementById('q-author-bf');
+            if (meBtn && bfBtn) {
+                if (who === 'partner') {
+                    meBtn.className = 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold transition';
+                    bfBtn.className = 'px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-bold transition';
+                } else {
+                    meBtn.className = 'px-3 py-1 rounded-lg bg-pink-500 text-white text-xs font-bold transition';
+                    bfBtn.className = 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold transition';
+                }
+            }
+        }
+
+        function selectQuickCat(cat) {
+            quickCategory = cat;
+            document.querySelectorAll('.qcat-btn').forEach(btn => {
+                btn.className = btn.id === `qcat-${cat}`
+                    ? 'qcat-btn py-2 rounded-lg text-xs font-bold bg-[#2b90f5] text-white'
+                    : 'qcat-btn py-2 rounded-lg text-xs font-medium text-zinc-500';
+            });
+        }
+
+        function setMemoAuthor(who) {
+            memoAuthor = who === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('m-author-me');
+            const bfBtn = document.getElementById('m-author-bf');
+            if (meBtn && bfBtn) {
+                meBtn.className = who === 'partner' ? 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold' : 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold';
+                bfBtn.className = who === 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
+            }
+        }
+
+        function setDiaryAuthor(who) {
+            diaryAuthor = who === 'partner' ? userNames.partner : userNames.me;
+            const meBtn = document.getElementById('d-author-me');
+            const bfBtn = document.getElementById('d-author-bf');
+            if (meBtn && bfBtn) {
+                meBtn.className = who === 'partner' ? 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold' : 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold';
+                bfBtn.className = who === 'partner' ? 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white text-xs font-bold' : 'px-3 py-1 rounded-lg text-zinc-500 text-xs font-semibold';
+            }
+        }
+
+        function renderMemos() {
+            const container = document.getElementById('memo-checklist-container');
+            const countLabel = document.getElementById('memo-count-label');
+            if (!container) return;
+            const boxes = records.filter(r => r.type === '메모' && Array.isArray(r.items));
+            const remaining = boxes.reduce((acc, b) => acc + b.items.filter(i => !i.done).length, 0);
+            if (countLabel) countLabel.textContent = `메모 박스 ${boxes.length} · 남은 항목 ${remaining}`;
+            if (boxes.length === 0) {
+                container.innerHTML = '<div class="py-12 text-center text-xs text-zinc-500">아직 등록된 메모 박스가 없습니다.</div>';
+                return;
+            }
+            container.innerHTML = boxes.map(box => `
+                <div class="p-3.5 rounded-2xl bg-[#111114] border border-zinc-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${box.author === userNames.partner ? 'bg-sky-500/15 text-sky-400' : 'bg-pink-500/15 text-pink-400'}">${box.author || userNames.me}</span>
+                            <h4 class="text-xs font-extrabold text-white truncate">${box.title || '메모'}</h4>
+                        </div>
+                        <button type="button" onclick="deleteRecord(${box.id})" class="text-zinc-500 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                    </div>
+                    <div class="space-y-1.5">
+                        ${box.items.map(it => `
+                            <div class="flex items-center justify-between gap-2">
+                                <button type="button" onclick="toggleMemoSubItem(${box.id}, ${it.id})" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                                    <i class="${it.done ? 'fa-solid fa-square-check text-[#2b90f5]' : 'fa-regular fa-square text-zinc-500'} text-sm shrink-0"></i>
+                                    <span class="text-xs ${it.done ? 'line-through text-zinc-500' : 'text-zinc-200'} truncate">${it.text}</span>
+                                </button>
+                                <button type="button" onclick="deleteMemoSubItem(${box.id}, ${it.id})" class="text-zinc-500 hover:text-rose-500 text-[11px] shrink-0"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleMemoSubItem(boxId, subId) {
+            const box = records.find(r => r.id === boxId);
+            if (!box || !Array.isArray(box.items)) return;
+            const it = box.items.find(i => i.id === subId);
+            if (!it) return;
+            it.done = !it.done;
+            saveToStorage();
+            pushToGoogleSheet();
+            renderMemos();
+        }
+
+        function openMemoComposer() {
+            const titleEl = document.getElementById('memo-box-title');
+            const wrap = document.getElementById('memo-sub-inputs-wrap');
+            if (titleEl) titleEl.value = '';
+            if (wrap) wrap.innerHTML = '';
+            setMemoAuthor('me');
+            appendMemoSubInput();
+            appendMemoSubInput();
+            const modal = document.getElementById('memo-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+        function closeMemoComposer() {
+            const modal = document.getElementById('memo-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+        function appendMemoSubInput() {
+            const wrap = document.getElementById('memo-sub-inputs-wrap');
+            if (!wrap) return;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = '항목 내용';
+            input.className = 'memo-sub-input w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white';
+            wrap.appendChild(input);
+        }
+        function saveMemoBox() {
+            const title = (document.getElementById('memo-box-title')?.value || '').trim() || '체크리스트';
+            const inputs = Array.from(document.querySelectorAll('.memo-sub-input'));
+            const items = inputs
+                .map(el => el.value.trim())
+                .filter(Boolean)
+                .map(text => ({ id: nextUniqueId(), text, done: false }));
+            if (items.length === 0) return showToast('최소 1개 이상의 항목을 입력해주세요.');
+            records.unshift({
+                id: nextUniqueId(),
+                date: getTodayStr(),
+                endDate: getTodayStr(),
+                type: '메모',
+                city: '메모',
+                title,
+                author: memoAuthor,
+                items
+            });
+            saveToStorage();
+            pushToGoogleSheet();
+            closeMemoComposer();
+            renderMemos();
+            showToast('메모 박스가 저장되었습니다.');
+        }
+
+        let isDiaryTimelineOpen = false;
+        function getSortedDiaryItems() {
+            return records
+                .filter(r => r.type === '일기' || r.city === '일기')
+                .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (Number(b.id) - Number(a.id)));
+        }
+        function renderDiaryFeed() {
+            const feed = document.getElementById('diary-feed-list');
+            const label = document.getElementById('diary-count-label');
+            if (!feed) return;
+            const items = getSortedDiaryItems();
+            if (label) label.textContent = `게시물 ${items.length}`;
+            if (items.length === 0) {
+                feed.innerHTML = '<div class="col-span-3 py-16 text-center text-xs text-zinc-500">아직 작성된 기록이 없습니다.</div>';
+                return;
+            }
+            feed.innerHTML = items.map(item => `
+                <button type="button" onclick="openDiaryTimeline(${item.id})" class="relative aspect-square bg-zinc-900 overflow-hidden flex items-center justify-center">
+                    ${item.photo
+                        ? `<img src="${item.photo}" class="w-full h-full object-cover">`
+                        : `<div class="p-2 text-center space-y-1"><div class="text-xl">${item.mood || '📝'}</div><div class="text-[10px] font-bold text-zinc-200 line-clamp-2">${item.title || item.memo || ''}</div></div>`
+                    }
+                    ${item.mood && item.photo ? `<span class="absolute top-1.5 right-1.5 text-sm drop-shadow">${item.mood}</span>` : ''}
+                </button>
+            `).join('');
+        }
+        function closeDiaryTimeline() {
+            isDiaryTimelineOpen = false;
+            const feed = document.getElementById('diary-feed-list');
+            const timeline = document.getElementById('diary-timeline-list');
+            const backBtn = document.getElementById('diary-back-grid-btn');
+            if (feed) feed.classList.remove('hidden');
+            if (timeline) timeline.classList.add('hidden');
+            if (backBtn) backBtn.classList.add('hidden');
+        }
+        function openDiaryComposer() {
+            editingDiaryId = null;
+            tempDiaryPhotoBase64 = '';
+            document.getElementById('diary-date').value = getTodayStr();
+            document.getElementById('diary-place').value = '';
+            document.getElementById('diary-title').value = '';
+            document.getElementById('diary-memo').value = '';
+            renderMoodChips('😊');
+            setDiaryAuthor('me');
+            clearDiaryPhoto();
+            document.getElementById('diary-modal').classList.remove('hidden');
+        }
+        function openDiaryEdit(id) {
+            const item = records.find(r => r.id === id);
+            if (!item) return;
+            editingDiaryId = id;
+            tempDiaryPhotoBase64 = item.photo || '';
+            document.getElementById('diary-date').value = item.date || getTodayStr();
+            document.getElementById('diary-place').value = item.place || '';
+            document.getElementById('diary-title').value = item.title || '';
+            document.getElementById('diary-memo').value = item.memo || '';
+            renderMoodChips(item.mood || '😊');
+            setDiaryAuthor((item.author === userNames.partner || item.author === '남친') ? 'partner' : 'me');
+            if (tempDiaryPhotoBase64) {
+                document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
+                document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
+                document.getElementById('diary-photo-dropzone').classList.add('hidden');
+            } else {
+                clearDiaryPhoto();
+            }
+            document.getElementById('diary-modal').classList.remove('hidden');
+        }
+        function closeDiaryComposer() {
+            editingDiaryId = null;
+            document.getElementById('diary-modal').classList.add('hidden');
+        }
+        function clearDiaryPhoto() {
+            tempDiaryPhotoBase64 = '';
+            const input = document.getElementById('diary-photo-input');
+            const wrap = document.getElementById('diary-photo-preview-wrap');
+            const drop = document.getElementById('diary-photo-dropzone');
+            if (input) input.value = '';
+            if (wrap) wrap.classList.add('hidden');
+            if (drop) drop.classList.remove('hidden');
+        }
+        function handleDiaryPhoto(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (evt) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxSize = 600;
+                    let w = img.width, h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
+                    document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
+                    document.getElementById('diary-photo-dropzone').classList.add('hidden');
                 };
-            }).filter(r => r.date || r.type === '메모');
+                img.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        function saveDiaryPost() {
+            const date = document.getElementById('diary-date').value || getTodayStr();
+            const place = document.getElementById('diary-place').value.trim();
+            const mood = document.getElementById('diary-mood').value.trim() || '😊';
+            const title = document.getElementById('diary-title').value.trim();
+            const memo = document.getElementById('diary-memo').value.trim();
+            if (!title && !memo && !tempDiaryPhotoBase64) {
+                return showToast('사진이나 내용을 입력해주세요.');
+            }
+            if (editingDiaryId !== null) {
+                const target = records.find(r => r.id === editingDiaryId);
+                if (target) {
+                    target.date = date;
+                    target.endDate = date;
+                    target.place = place;
+                    target.mood = mood;
+                    target.title = title;
+                    target.memo = memo;
+                    target.photo = tempDiaryPhotoBase64;
+                    target.author = diaryAuthor;
+                }
+                showToast('기록이 수정되었습니다.');
+            } else {
+                records.unshift({
+                    id: nextUniqueId(),
+                    date,
+                    endDate: date,
+                    type: '일기',
+                    city: '일기',
+                    place,
+                    mood,
+                    title,
+                    memo,
+                    photo: tempDiaryPhotoBase64,
+                    author: diaryAuthor,
+                    comments: []
+                });
+                showToast('기록이 저장되었습니다.');
+            }
+            saveToStorage();
+            pushToGoogleSheet();
+            const editedId = editingDiaryId;
+            closeDiaryComposer();
+            renderDiaryFeed();
+            renderCalendar();
+            if (isDiaryTimelineOpen) openDiaryTimeline(editedId);
         }
 
         async function pullFromGoogleSheet(silent = false) {
