@@ -1173,6 +1173,28 @@
             setTimeout(() => toast.classList.add('opacity-0'), 2200);
         }
 
+        // ==================== 좌우 스와이프 달력 이동 ====================
+        function setupMonthSwipe(elementId) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            let startX = 0;
+            let startY = 0;
+            el.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            }, { passive: true });
+            el.addEventListener('touchend', (e) => {
+                if (!e.changedTouches || e.changedTouches.length !== 1) return;
+                const dx = e.changedTouches[0].clientX - startX;
+                const dy = e.changedTouches[0].clientY - startY;
+                if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                    if (dx < 0) changeMonth(1);  // 왼쪽으로 밀기 -> 다음 달
+                    else changeMonth(-1);        // 오른쪽으로 밀기 -> 이전 달
+                }
+            }, { passive: true });
+        }
+
         // ==================== 사용자 이름 저장 & UI 반영 ====================
         function applyUserNamesToUI() {
             const nameMeInput = document.getElementById('setting-name-me');
@@ -1253,6 +1275,8 @@
             renderLedger();
             renderMemos();
             renderDiaryFeed();
+            setupMonthSwipe('calendar-weeks');
+            setupMonthSwipe('ledger-calendar-grid');
             pullFromGoogleSheet(true);
             if (syncPollingTimer) clearInterval(syncPollingTimer);
             syncPollingTimer = setInterval(() => pullFromGoogleSheet(true), 15000);
