@@ -8,9 +8,72 @@
     <meta name="apple-mobile-web-app-title" content="강양">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#ffffff">
+    <link rel="manifest" id="pwa-manifest-link" href="">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2309090b'/%3E%3Cpath d='M50 76 C50 76 22 57 22 37 C22 27 30 21 39 21 C44.5 21 48.5 24 50 28 C51.5 24 55.5 21 61 21 C70 21 78 27 78 37 C78 57 50 76 50 76 Z' fill='%23f43f5e'/%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2309090b'/%3E%3Cpath d='M50 76 C50 76 22 57 22 37 C22 27 30 21 39 21 C44.5 21 48.5 24 50 28 C51.5 24 55.5 21 61 21 C70 21 78 27 78 37 C78 57 50 76 50 76 Z' fill='%23f43f5e'/%3E%3C/svg%3E">
     <title>강양</title>
+    <script>
+        (function setupRealPWA() {
+            function makePngIcon(size) {
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const ctx = c.getContext('2d');
+                const r = size * 0.22;
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath();
+                ctx.moveTo(r, 0);
+                ctx.lineTo(size - r, 0);
+                ctx.quadraticCurveTo(size, 0, size, r);
+                ctx.lineTo(size, size - r);
+                ctx.quadraticCurveTo(size, size, size - r, size);
+                ctx.lineTo(r, size);
+                ctx.quadraticCurveTo(0, size, 0, size - r);
+                ctx.lineTo(0, r);
+                ctx.quadraticCurveTo(0, 0, r, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                const s = size / 100;
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(50 * s, 76 * s);
+                ctx.bezierCurveTo(50 * s, 76 * s, 22 * s, 57 * s, 22 * s, 37 * s);
+                ctx.bezierCurveTo(22 * s, 27 * s, 30 * s, 21 * s, 39 * s, 21 * s);
+                ctx.bezierCurveTo(44.5 * s, 21 * s, 48.5 * s, 24 * s, 50 * s, 28 * s);
+                ctx.bezierCurveTo(51.5 * s, 24 * s, 55.5 * s, 21 * s, 61 * s, 21 * s);
+                ctx.bezierCurveTo(70 * s, 21 * s, 78 * s, 27 * s, 78 * s, 37 * s);
+                ctx.bezierCurveTo(78 * s, 57 * s, 50 * s, 76 * s, 50 * s, 76 * s);
+                ctx.closePath();
+                ctx.fill();
+                return c.toDataURL('image/png');
+            }
+
+            try {
+                const icon192 = makePngIcon(192);
+                const icon512 = makePngIcon(512);
+                const manifest = {
+                    id: location.origin + location.pathname,
+                    name: '강양',
+                    short_name: '강양',
+                    start_url: location.href,
+                    scope: location.origin + location.pathname.replace(/[^/]*$/, ''),
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#f8fafc',
+                    theme_color: '#ffffff',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+                const link = document.getElementById('pwa-manifest-link');
+                if (link) {
+                    link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+                }
+            } catch (e) {}
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -128,10 +191,11 @@
                 <button onclick="changeMonth(-1)" class="w-8 h-8 rounded-full hover:bg-zinc-800/60 flex items-center justify-center text-zinc-400 active:scale-95 transition">
                     <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
-                <h2 id="current-month-label" class="text-[17px] font-extrabold text-white tracking-tight">2026년 12월</h2>
+                <h2 id="current-month-label" class="text-[17px] font-extrabold text-white tracking-tight"></h2>
                 <button onclick="changeMonth(1)" class="w-8 h-8 rounded-full hover:bg-zinc-800/60 flex items-center justify-center text-zinc-400 active:scale-95 transition">
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
+                <span id="dday-badge" class="ml-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[11px] font-extrabold tracking-tight flex items-center gap-1 shrink-0"></span>
             </div>
             <div class="flex items-center gap-1.5">
                 <button onclick="toggleTheme()" id="theme-toggle-btn" class="w-8 h-8 rounded-full hover:bg-zinc-800/60 text-zinc-400 flex items-center justify-center transition" title="화이트/다크 전환">
@@ -203,71 +267,33 @@
 
         <!-- ==================== 4. 가계부 탭 ==================== -->
         <main id="tab-ledger" class="hidden flex-1 flex flex-col">
-            <!-- 월별 지출 요약 바 -->
-            <div class="bg-[#111114] border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
-                <span id="ledger-summary-label" class="text-xs font-bold text-zinc-400">2026년 12월 지출</span>
-                <span id="total-month-expense" class="text-lg font-extrabold text-white tabular-nums">0원</span>
+            <!-- 월별 지출 요약 바 (나 / 남친 각각의 합계) -->
+            <div class="bg-[#111114] border-b border-zinc-800 px-4 py-3 flex items-center justify-between gap-2">
+                <span id="ledger-summary-label" class="text-xs font-bold text-zinc-400 shrink-0"></span>
+                <div class="flex items-center gap-3 text-right">
+                    <div class="flex flex-col items-end">
+                        <span id="ledger-me-label" class="text-[10px] font-bold text-pink-400">나</span>
+                        <span id="total-month-me" class="text-sm font-extrabold text-pink-400 tabular-nums leading-tight">0원</span>
+                    </div>
+                    <div class="w-px h-6 bg-zinc-800"></div>
+                    <div class="flex flex-col items-end">
+                        <span id="ledger-partner-label" class="text-[10px] font-bold text-sky-400">남친</span>
+                        <span id="total-month-partner" class="text-sm font-extrabold text-sky-400 tabular-nums leading-tight">0원</span>
+                    </div>
+                </div>
             </div>
-
-            <!-- 가계부 월간 달력 그리드 -->
-            <div class="flex-1 flex flex-col bg-[#111114]">
+            <!-- 가계부 달력 본체 -->
+            <div class="flex-1 flex flex-col bg-[#111114] overflow-hidden">
                 <div class="grid grid-cols-7 text-center py-2 text-[11px] font-semibold border-b border-zinc-800 bg-[#0d0d10]">
-                    <div class="text-zinc-400">일</div>
+                    <div class="text-rose-400">일</div>
                     <div class="text-zinc-400">월</div>
                     <div class="text-zinc-400">화</div>
-                    <div class="text-blue-400 font-bold">수</div>
+                    <div class="text-zinc-400">수</div>
                     <div class="text-zinc-400">목</div>
                     <div class="text-zinc-400">금</div>
-                    <div class="text-zinc-400">토</div>
+                    <div class="text-blue-400">토</div>
                 </div>
                 <div id="ledger-calendar-grid" class="grid grid-cols-7 divide-x divide-y divide-zinc-800 flex-1"></div>
-            </div>
-        </main>
-
-        <!-- ==================== 5. 설정 탭 ==================== -->
-        <main id="tab-sync" class="hidden flex-1 p-4 space-y-3 pb-6 overflow-y-auto">
-            <div class="bg-[#111114] rounded-2xl p-4 border border-zinc-800 space-y-5 shadow-sm">
-                <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
-                    <span class="text-sm font-extrabold text-white">설정</span>
-                    <button onclick="switchTab('calendar')" class="w-7 h-7 rounded-full border border-zinc-800 text-zinc-400 flex items-center justify-center">
-                        <i class="fa-solid fa-xmark text-xs"></i>
-                    </button>
-                </div>
-
-                <!-- 글씨 크기 조절 -->
-                <div class="space-y-2">
-                    <span class="text-xs font-bold text-zinc-300 block">글씨 크기 조절</span>
-                    <div class="grid grid-cols-4 gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-                        <button type="button" onclick="setFontScale('15')" id="font-btn-15" class="font-scale-btn py-1.5 rounded-lg text-xs font-semibold text-zinc-400">작게</button>
-                        <button type="button" onclick="setFontScale('16')" id="font-btn-16" class="font-scale-btn py-1.5 rounded-lg text-xs font-bold bg-[#2b90f5] text-white">보통</button>
-                        <button type="button" onclick="setFontScale('17.5')" id="font-btn-17.5" class="font-scale-btn py-1.5 rounded-lg text-xs font-semibold text-zinc-400">크게</button>
-                        <button type="button" onclick="setFontScale('19')" id="font-btn-19" class="font-scale-btn py-1.5 rounded-lg text-xs font-semibold text-zinc-400">아주 크게</button>
-                    </div>
-                </div>
-
-                <!-- 사용자 이름 설정 -->
-                <div class="space-y-2 pt-3 border-t border-zinc-800">
-                    <span class="text-xs font-bold text-zinc-300 block">사용자 이름 설정</span>
-                    <div class="flex gap-2">
-                        <input type="text" id="setting-name-me" placeholder="내 이름" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
-                        <input type="text" id="setting-name-partner" placeholder="상대방 이름" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
-                        <button onclick="saveCustomUserNames()" class="px-3.5 py-2 rounded-xl bg-[#2b90f5] text-white font-bold text-xs shrink-0">저장</button>
-                    </div>
-                </div>
-
-                <!-- 비밀번호 변경 및 즉시 잠금 -->
-                <div class="space-y-2 pt-3 border-t border-zinc-800">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-zinc-300">앱 잠금 비밀번호 (4자리)</span>
-                        <button onclick="lockAppNow()" class="text-[11px] font-semibold text-zinc-400 hover:text-white px-2.5 py-1 border border-zinc-800 rounded-full">
-                            <i class="fa-solid fa-lock mr-1"></i>지금 잠그기
-                        </button>
-                    </div>
-                    <div class="flex gap-2">
-                        <input type="password" inputmode="numeric" maxlength="4" id="new-pin-input" placeholder="새 비밀번호 4자리" class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white focus:outline-none">
-                        <button onclick="changeAppPin()" class="px-4 py-2 rounded-xl bg-[#2b90f5] text-white font-bold text-xs">변경</button>
-                    </div>
-                </div>
             </div>
         </main>
 
@@ -296,7 +322,7 @@
     <div id="day-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex items-end justify-center">
         <div class="bg-[#111114] border-t border-zinc-700 rounded-t-3xl w-full max-w-[480px] max-h-[85vh] flex flex-col sheet-animate shadow-2xl">
             <div class="px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between shrink-0">
-                <h3 id="modal-date-badge" class="text-base font-extrabold text-white">2026년 12월 16일</h3>
+                <h3 id="modal-date-badge" class="text-base font-extrabold text-white"></h3>
                 <button onclick="closeDayModal()" class="w-8 h-8 rounded-full border border-zinc-800 text-zinc-400 flex items-center justify-center">
                     <i class="fa-solid fa-xmark text-xs"></i>
                 </button>
@@ -405,7 +431,7 @@
             <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between shrink-0">
                 <button onclick="closeLedgerModal()" class="text-xs font-semibold text-zinc-400 hover:text-white px-2.5 py-1 border border-zinc-800 rounded-full">닫기</button>
                 <div class="flex items-center gap-2">
-                    <h3 id="ledger-modal-date-title" class="text-sm font-extrabold text-white">2026년 12월 16일</h3>
+                    <h3 id="ledger-modal-date-title" class="text-sm font-extrabold text-white"></h3>
                     <span id="ledger-selected-date-sum" class="text-xs font-extrabold text-[#2b90f5] tabular-nums">0원</span>
                 </div>
                 <button type="button" onclick="saveQuickExpense()" class="px-3.5 py-1 rounded-full bg-[#2b90f5] text-white font-bold text-xs active:scale-95 transition">등록</button>
@@ -416,8 +442,8 @@
                     <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5">
                         <span class="text-xs font-bold text-zinc-300">지출 내역 입력</span>
                         <div class="inline-flex bg-zinc-950 p-0.5 rounded-xl border border-zinc-800 text-xs font-bold">
-                            <button type="button" onclick="setQuickAuthor('나')" id="q-author-me" class="px-3 py-1 rounded-lg bg-[#2b90f5] text-white">나</button>
-                            <button type="button" onclick="setQuickAuthor('남친')" id="q-author-bf" class="px-3 py-1 rounded-lg text-zinc-500">남친</button>
+                            <button type="button" onclick="setQuickAuthor('me')" id="q-author-me" class="px-3 py-1 rounded-lg bg-pink-500 text-white">나</button>
+                            <button type="button" onclick="setQuickAuthor('partner')" id="q-author-bf" class="px-3 py-1 rounded-lg text-zinc-500">남친</button>
                         </div>
                     </div>
 
@@ -538,20 +564,59 @@
             { id: 20, date: '2026-12-13', endDate: '2026-12-13', city: '하행', type: '하행', title: '수서→광주', time: '14:09', amount: 40600, category: '교통비', memo: 'KTX-산천 619 (2호차 12A)', author: '나', photo: '' }
         ];
 
-        let records = JSON.parse(localStorage.getItem('couple_tracker_v7')) || JSON.parse(JSON.stringify(INITIAL_RECORDS));
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        const initialToday = new Date();
+        let currentYear = initialToday.getFullYear();
+        let currentMonth = initialToday.getMonth();
+        let selectedDateStr = getTodayStr();
+        const START_DATE_STR = '2026-10-30';
+
+        let records = [];
+        try {
+            const saved = localStorage.getItem('couple_tracker_v7');
+            records = saved ? JSON.parse(saved) : [...INITIAL_RECORDS];
+        } catch (e) {
+            records = [...INITIAL_RECORDS];
+        }
+
+        let userNames = { me: '나', partner: '남친' };
+        try {
+            const savedNames = localStorage.getItem('couple_tracker_names');
+            if (savedNames) {
+                const parsed = JSON.parse(savedNames);
+                if (parsed && parsed.me) userNames = parsed;
+            }
+        } catch (e) {}
+
         let appPin = localStorage.getItem('couple_tracker_pin') || '0000';
-        let userNames = JSON.parse(localStorage.getItem('couple_tracker_names')) || { me: '나', partner: '남친' };
         let fontScale = localStorage.getItem('couple_tracker_font_scale') || '16';
-        const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyTBnW7ichKZMXNnZOfJ3hq162PjLvT2HBCaHqT5zexO6EPI3zzDnePV1Lzi4ljXl3t/exec';
-        let gasWebAppUrl = localStorage.getItem('couple_tracker_gas_url') || DEFAULT_GAS_WEBAPP_URL;
-        let syncPollingTimer = null;
+        let gasWebAppUrl = 'https://script.google.com/macros/s/AKfycbyTBnW7ichKZMXNnZOfJ3hq162PjLvT2HBCaHqT5zexO6EPI3zzDnePV1Lzi4ljXl3t/exec';
         let isSyncing = false;
         let lastLocalEditAt = 0;
-        let memoSeq = 0;
+        let syncPollingTimer = null;
 
+        let _uidCounter = 0;
         function nextUniqueId() {
-            memoSeq = (memoSeq + 1) % 1000;
-            return Date.now() * 1000 + memoSeq;
+            _uidCounter = (_uidCounter + 1) % 1000;
+            return Date.now() * 1000 + _uidCounter;
+        }
+
+        function updateDdayBadge() {
+            const el = document.getElementById('dday-badge');
+            if (!el) return;
+            const now = new Date();
+            const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const [sy, sm, sd] = START_DATE_STR.split('-').map(Number);
+            const startZero = new Date(sy, sm - 1, sd);
+            const diffDays = Math.floor((todayZero - startZero) / (1000 * 60 * 60 * 24)) + 1;
+            el.innerHTML = `<i class="fa-solid fa-heart text-[9px]"></i><span>${diffDays > 0 ? diffDays + '일' : 'D' + (diffDays - 1)}</span>`;
         }
 
         function setFontScale(pxSize) {
@@ -568,9 +633,6 @@
         }
 
         let currentPinInput = '';
-        let currentYear = 2026;
-        let currentMonth = 11;
-        let selectedDateStr = '2026-12-16';
         let selectedRecordType = '서울';
         let selectedScheduleColor = 'none';
         let quickCategory = '교통비';
@@ -758,6 +820,59 @@
             }, 6000);
         }
 
+        function updateSyncStatusUI() {
+            const badge = document.getElementById('sync-status-badge');
+            const input = document.getElementById('gas-url-input');
+            if (input) input.value = gasWebAppUrl || '';
+            if (badge) {
+                if (gasWebAppUrl) {
+                    badge.textContent = '연결됨';
+                    badge.className = 'text-[10px] font-bold text-emerald-400';
+                } else {
+                    badge.textContent = '미연결';
+                    badge.className = 'text-[10px] font-bold text-zinc-400';
+                }
+            }
+        }
+
+        async function saveGasUrl() {
+            const input = document.getElementById('gas-url-input');
+            if (!input) return;
+            const url = input.value.trim();
+            if (!url) {
+                gasWebAppUrl = '';
+                localStorage.removeItem('couple_tracker_gas_url');
+                if (syncPollingTimer) clearInterval(syncPollingTimer);
+                updateSyncStatusUI();
+                showToast('구글 시트 연결이 해제되었습니다.');
+                return;
+            }
+            gasWebAppUrl = url;
+            localStorage.setItem('couple_tracker_gas_url', gasWebAppUrl);
+            updateSyncStatusUI();
+            await fetchFromGoogleSheet(false);
+            startGoogleSheetPolling();
+            showToast('구글 시트 연결 및 데이터 불러오기를 완료했습니다.');
+        }
+
+        async function manualFetchFromSheet() {
+            if (!gasWebAppUrl) {
+                showToast('먼저 구글 앱스 스크립트 URL을 연결해주세요.');
+                return;
+            }
+            await fetchFromGoogleSheet(false);
+            showToast('구글 시트에서 최신 기록을 불러왔습니다.');
+        }
+
+        async function manualPushToSheet() {
+            if (!gasWebAppUrl) {
+                showToast('먼저 구글 앱스 스크립트 URL을 연결해주세요.');
+                return;
+            }
+            await pushToGoogleSheet();
+            showToast('현재 기록을 구글 시트에 백업했습니다.');
+        }
+
         async function saveCustomUserNames() {
             const meVal = document.getElementById('setting-name-me').value.trim() || '나';
             const bfVal = document.getElementById('setting-name-partner').value.trim() || '남친';
@@ -804,26 +919,18 @@
         }
 
         window.onload = function() {
-            const manifestObj = {
-                name: '강양',
-                short_name: '강양',
-                start_url: location.href,
-                display: 'standalone',
-                background_color: '#f8fafc',
-                theme_color: '#ffffff',
-                icons: [{
-                    src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2309090b'/%3E%3Cpath d='M50 76 C50 76 22 57 22 37 C22 27 30 21 39 21 C44.5 21 48.5 24 50 28 C51.5 24 55.5 21 61 21 C70 21 78 27 78 37 C78 57 50 76 50 76 Z' fill='%23f43f5e'/%3E%3C/svg%3E",
-                    sizes: '192x192',
-                    type: 'image/svg+xml'
-                }]
-            };
-            const manifestLink = document.createElement('link');
-            manifestLink.rel = 'manifest';
-            manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
-            document.head.appendChild(manifestLink);
+            if ('serviceWorker' in navigator) {
+                try {
+                    const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{});";
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                } catch (e) {}
+            }
 
             setFontScale(fontScale);
             applyUserNamesToUI();
+            updateSyncStatusUI();
+            updateDdayBadge();
             updatePinDots();
             renderCalendar();
             renderDiaryFeed();
@@ -983,8 +1090,9 @@
         function updateFloatingTodayPill() {
             const pill = document.getElementById('floating-today-pill');
             if (!pill) return;
+            const now = new Date();
             const isCalVisible = !document.getElementById('tab-calendar').classList.contains('hidden');
-            const isNotTodayMonth = currentYear !== 2026 || currentMonth !== 11;
+            const isNotTodayMonth = currentYear !== now.getFullYear() || currentMonth !== now.getMonth();
             if (isCalVisible && isNotTodayMonth) {
                 pill.classList.remove('hidden');
             } else {
@@ -1007,13 +1115,14 @@
         }
 
         function goToday() {
-            currentYear = 2026;
-            currentMonth = 11;
-            selectedDateStr = '2026-12-16';
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth();
+            selectedDateStr = getTodayStr();
             renderCalendar();
             renderLedger();
             updateFloatingTodayPill();
-            showToast('오늘(2026년 12월 16일)로 이동했습니다.');
+            showToast(`오늘(${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일)로 이동했습니다.`);
         }
 
         // ==================== 메인 캘린더 렌더링 ====================
@@ -1059,10 +1168,11 @@
                 'indigo': isLight ? 'bg-indigo-400/35 text-slate-900 font-bold' : 'bg-indigo-400/35 text-indigo-100 font-bold'
             };
 
+            const todayStr = getTodayStr();
             const monthStartStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-01`;
             const monthEndStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
             const allSpanEvents = records
-                .filter(r => ['서울', '광주', '일정'].includes(r.city) && r.date <= monthEndStr && (r.endDate || r.date) >= monthStartStr)
+                .filter(r => ['서울', '광주', '일정'].includes(r.city) && !(r.city === '일정' && (!r.color || r.color === 'none')) && r.date <= monthEndStr && (r.endDate || r.date) >= monthStartStr)
                 .sort((a, b) => {
                     if (a.date !== b.date) return a.date.localeCompare(b.date);
                     const durA = (a.endDate || a.date).localeCompare(a.date);
@@ -1070,6 +1180,10 @@
                     if (durA !== durB) return durB - durA;
                     return a.id - b.id;
                 });
+
+            const textOnlyEvents = records.filter(r =>
+                r.city === '일정' && (!r.color || r.color === 'none') && r.date <= monthEndStr && (r.endDate || r.date) >= monthStartStr
+            );
 
             const eventSlotMap = new Map();
             const slotOccupancy = [];
@@ -1112,7 +1226,7 @@
                     const d = item.day;
                     const dateStr = weekDateStrs[colIdx];
                     const holidayName = getHolidayName(dateStr);
-                    const isToday = dateStr === '2026-12-16';
+                    const isToday = dateStr === todayStr;
                     const intimacyRec = records.find(r => r.date === dateStr && r.type === 'intimacy');
                     const intimacyLevel = intimacyRec ? (Number(intimacyRec.level) || 1) : 0;
                     const hasPeriod = records.some(r => r.date === dateStr && r.type === 'period');
@@ -1135,6 +1249,15 @@
                         ? `<span class="today-badge w-5 h-5 rounded-full bg-[#2b90f5] text-white text-[11px] font-extrabold flex items-center justify-center shadow-sm">${d}</span>`
                         : `<span class="text-xs font-semibold ${numColor} ${hasDiary ? 'border-b-2 border-[#2b90f5] leading-none pb-0.5' : ''}">${d}</span>`;
 
+                    const dayTextEvents = textOnlyEvents.filter(ev => {
+                        const s = ev.date;
+                        const e = ev.endDate || ev.date;
+                        return dateStr >= s && dateStr <= e;
+                    });
+                    const textEventsHtml = dayTextEvents.map(ev =>
+                        `<div class="text-[9px] font-semibold ${isLight ? 'text-slate-900' : 'text-zinc-100'} truncate leading-tight w-full text-center">${ev.title || ev.city}</div>`
+                    ).join('');
+
                     cell.className = 'p-1.5 flex flex-col justify-between h-full cursor-pointer transition active:bg-zinc-800/30';
                     cell.innerHTML = `
                         <div class="flex items-center justify-center gap-1 h-6">
@@ -1142,7 +1265,8 @@
                             ${dayNumHtml}
                             ${hasPeriod ? '<span class="w-1 h-1 rounded-full bg-red-500 shrink-0"></span>' : ''}
                         </div>
-                        <div class="h-3 flex items-center justify-center">
+                        <div class="flex flex-col items-center justify-end gap-0.5 mt-auto">
+                            ${textEventsHtml}
                             ${holidayName ? `<span class="text-[8px] text-rose-400 truncate leading-none">${holidayName}</span>` : ''}
                         </div>
                     `;
@@ -1190,7 +1314,8 @@
                         const barEl = document.createElement('div');
                         barEl.style.cssText = `top: ${topPx}px; left: calc(${leftPct}% + 1px); width: calc(${widthPct}% - 2px);`;
                         barEl.className = `absolute h-[17px] rounded-[2px] px-1.5 flex items-center justify-start text-left text-[10px] truncate ${badgeStyle}`;
-                        barEl.textContent = ev.title || ev.city;
+                        // 진짜 시작일(첫날)이 포함된 주에만 글씨를 적고, 다음 주로 넘어간 이어지는 바에는 색깔만 표시
+                        barEl.textContent = (weekDateStrs[startCol] === s) ? (ev.title || ev.city) : '';
                         barsLayer.appendChild(barEl);
                     });
 
@@ -1939,15 +2064,17 @@
 
         // ==================== 가계부 카테고리 & 작성자 선택 ====================
         function setQuickAuthor(author) {
-            quickAuthor = author === 'partner' ? userNames.partner : userNames.me;
+            const isPartner = author === 'partner' || author === userNames.partner || author === '남친';
+            quickAuthor = isPartner ? userNames.partner : userNames.me;
             const meBtn = document.getElementById('q-author-me');
             const bfBtn = document.getElementById('q-author-bf');
-            if (author !== 'partner') {
-                meBtn.className = 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white';
-                bfBtn.className = 'px-3 py-1 rounded-lg text-zinc-500';
+            if (!meBtn || !bfBtn) return;
+            if (!isPartner) {
+                meBtn.className = 'px-3 py-1 rounded-lg bg-pink-500 text-white font-bold transition';
+                bfBtn.className = 'px-3 py-1 rounded-lg text-zinc-500 font-semibold transition';
             } else {
-                bfBtn.className = 'px-3 py-1 rounded-lg bg-[#2b90f5] text-white';
-                meBtn.className = 'px-3 py-1 rounded-lg text-zinc-500';
+                bfBtn.className = 'px-3 py-1 rounded-lg bg-sky-500 text-white font-bold transition';
+                meBtn.className = 'px-3 py-1 rounded-lg text-zinc-500 font-semibold transition';
             }
         }
 
@@ -2005,6 +2132,7 @@
             const memoInput = document.getElementById('quick-exp-memo');
             if (amountInput) amountInput.value = '';
             if (memoInput) memoInput.value = '';
+            setQuickAuthor(quickAuthor === userNames.partner ? 'partner' : 'me');
             renderLedgerDayDetail();
             const modal = document.getElementById('ledger-modal');
             if (modal) modal.classList.remove('hidden');
@@ -2017,24 +2145,33 @@
 
         function renderLedger() {
             const summaryLabelEl = document.getElementById('ledger-summary-label');
-            const totalExpEl = document.getElementById('total-month-expense');
+            const meLabelEl = document.getElementById('ledger-me-label');
+            const partnerLabelEl = document.getElementById('ledger-partner-label');
+            const totalMeEl = document.getElementById('total-month-me');
+            const totalPartnerEl = document.getElementById('total-month-partner');
             const grid = document.getElementById('ledger-calendar-grid');
             if (!summaryLabelEl || !grid) return;
 
             const monthLabel = `${currentYear}년 ${currentMonth + 1}월`;
             const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
             summaryLabelEl.textContent = `${monthLabel} 지출`;
+            if (meLabelEl) meLabelEl.textContent = userNames.me;
+            if (partnerLabelEl) partnerLabelEl.textContent = userNames.partner;
 
-            let monthTotal = 0;
+            let monthMeTotal = 0;
+            let monthPartnerTotal = 0;
 
             records.forEach(r => {
                 const amt = Number(r.amount) || 0;
                 if (amt > 0 && r.date && r.date.startsWith(monthPrefix)) {
-                    monthTotal += amt;
+                    const isPartner = r.author === userNames.partner || r.author === '남친';
+                    if (isPartner) monthPartnerTotal += amt;
+                    else monthMeTotal += amt;
                 }
             });
 
-            if (totalExpEl) totalExpEl.textContent = `${monthTotal.toLocaleString()}원`;
+            if (totalMeEl) totalMeEl.textContent = `${monthMeTotal.toLocaleString()}원`;
+            if (totalPartnerEl) totalPartnerEl.textContent = `${monthPartnerTotal.toLocaleString()}원`;
 
             grid.innerHTML = '';
 
@@ -2051,16 +2188,26 @@
                 grid.appendChild(emptyCell);
             }
 
+            const todayStr = getTodayStr();
             for (let d = 1; d <= daysInMonth; d++) {
                 const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const dayOfWeek = new Date(currentYear, currentMonth, d).getDay();
                 const holidayName = getHolidayName(dateStr);
-                const daySum = records
-                    .filter(r => r.date === dateStr)
-                    .reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
 
-                const isToday = dateStr === '2026-12-16';
-                const amtLabel = daySum > 0 ? `${daySum.toLocaleString()}` : '';
+                let dayMeSum = 0;
+                let dayPartnerSum = 0;
+                records.forEach(r => {
+                    if (r.date === dateStr) {
+                        const amt = Number(r.amount) || 0;
+                        if (amt > 0) {
+                            const isPartner = r.author === userNames.partner || r.author === '남친';
+                            if (isPartner) dayPartnerSum += amt;
+                            else dayMeSum += amt;
+                        }
+                    }
+                });
+
+                const isToday = dateStr === todayStr;
 
                 let numColor = 'text-zinc-300';
                 if (dayOfWeek === 6) numColor = 'text-blue-400';
@@ -2076,8 +2223,9 @@
                     <div class="flex items-center justify-center h-5 pointer-events-none">
                         ${dayNumHtml}
                     </div>
-                    <div class="flex-1 flex items-center justify-center my-0.5 pointer-events-none">
-                        ${amtLabel ? `<span class="text-[10px] font-extrabold text-emerald-400 tabular-nums tracking-tight truncate">${amtLabel}</span>` : ''}
+                    <div class="flex-1 flex flex-col items-center justify-center gap-0.5 my-0.5 pointer-events-none">
+                        ${dayMeSum > 0 ? `<span class="text-[9px] font-extrabold text-pink-400 tabular-nums tracking-tight truncate">${dayMeSum.toLocaleString()}</span>` : ''}
+                        ${dayPartnerSum > 0 ? `<span class="text-[9px] font-extrabold text-sky-400 tabular-nums tracking-tight truncate">${dayPartnerSum.toLocaleString()}</span>` : ''}
                     </div>
                     <div class="h-3 flex items-center justify-center pointer-events-none">
                         ${holidayName ? `<span class="text-[8px] text-rose-400 truncate leading-none">${holidayName}</span>` : ''}
@@ -2101,8 +2249,18 @@
             const [y, m, d] = selectedDateStr.split('-');
             document.getElementById('ledger-modal-date-title').textContent = `${y}년 ${Number(m)}월 ${Number(d)}일`;
             const dayItems = records.filter(r => r.date === selectedDateStr && (Number(r.amount) || 0) > 0);
-            const sum = dayItems.reduce((acc, cur) => acc + Number(cur.amount), 0);
-            document.getElementById('ledger-selected-date-sum').textContent = `${sum.toLocaleString()}원`;
+            let meSum = 0;
+            let partnerSum = 0;
+            dayItems.forEach(cur => {
+                const amt = Number(cur.amount) || 0;
+                const isPartner = cur.author === userNames.partner || cur.author === '남친';
+                if (isPartner) partnerSum += amt;
+                else meSum += amt;
+            });
+            const sumEl = document.getElementById('ledger-selected-date-sum');
+            if (sumEl) {
+                sumEl.innerHTML = `<span class="text-pink-400">${meSum.toLocaleString()}</span> <span class="text-zinc-500">/</span> <span class="text-sky-400">${partnerSum.toLocaleString()}</span>`;
+            }
 
             const container = document.getElementById('ledger-day-detail-list');
             if (dayItems.length === 0) {
@@ -2110,19 +2268,37 @@
                 return;
             }
 
-            container.innerHTML = dayItems.map(item => `
-                <div class="flex items-center justify-between px-3.5 py-2.5">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#2b90f5]/15 text-[#2b90f5] font-bold shrink-0">${item.author || '나'}</span>
-                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-bold shrink-0">${item.category || '기타'}</span>
-                        <span class="text-xs text-zinc-200 truncate">${item.memo || item.title}</span>
+            container.innerHTML = dayItems.map(item => {
+                const isPartner = item.author === userNames.partner || item.author === '남친';
+                const badgeClass = isPartner
+                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                    : 'bg-pink-500/15 text-pink-400 border border-pink-500/30';
+                const amtClass = isPartner ? 'text-sky-400' : 'text-pink-400';
+                return `
+                    <div class="flex items-center justify-between px-3.5 py-2.5">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <button type="button" onclick="toggleExpenseAuthor(${item.id})" title="눌러서 작성자 전환" class="text-[10px] px-2 py-0.5 rounded-full ${badgeClass} font-bold shrink-0 active:scale-95 transition">${item.author || userNames.me}</button>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-bold shrink-0">${item.category || '기타'}</span>
+                            <span class="text-xs text-zinc-200 truncate">${item.memo || item.title}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-xs font-extrabold ${amtClass} tabular-nums">${Number(item.amount).toLocaleString()}원</span>
+                            <button onclick="deleteRecord(${item.id})" class="text-zinc-400 hover:text-rose-500 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-xs font-extrabold text-white tabular-nums">${Number(item.amount).toLocaleString()}원</span>
-                        <button onclick="deleteRecord(${item.id})" class="text-zinc-400 hover:text-rose-500 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                    </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
+        }
+
+        function toggleExpenseAuthor(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            const isPartner = rec.author === userNames.partner || rec.author === '남친';
+            rec.author = isPartner ? userNames.me : userNames.partner;
+            saveToStorage();
+            pushToGoogleSheet();
+            renderLedger();
+            showToast(`${rec.author} 지출로 변경되었습니다.`);
         }
 
         function showToast(msg) {
