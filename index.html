@@ -1445,17 +1445,33 @@
             reader.onload = function (evt) {
                 const img = new Image();
                 img.onload = function () {
-                    const maxSize = 600;
-                    let w = img.width, h = img.height;
-                    if (w > maxSize || h > maxSize) {
-                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
-                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
-                    }
+                    const maxJsonLen = 45000; // 구글 시트 1셀 한도(50,000자) 안으로 안전하게 맞춤
+                    let maxSize = 600;
+                    let quality = 0.72;
+                    let dataUrl = '';
+
                     const canvas = document.createElement('canvas');
-                    canvas.width = w; canvas.height = h;
                     const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
-                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+
+                    // 글자 수가 45,000자 이하가 될 때까지 크기와 화질을 자동 조절
+                    for (let attempt = 0; attempt < 10; attempt++) {
+                        let w = img.width, h = img.height;
+                        if (w > maxSize || h > maxSize) {
+                            if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+                            else { w = Math.round((w * maxSize) / h); h = maxSize; }
+                        }
+                        canvas.width = w;
+                        canvas.height = h;
+                        ctx.clearRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        dataUrl = canvas.toDataURL('image/jpeg', quality);
+
+                        if (dataUrl.length <= maxJsonLen) break;
+                        quality = Math.max(0.35, quality - 0.1);
+                        maxSize = Math.max(280, Math.round(maxSize * 0.85));
+                    }
+
+                    tempDiaryPhotoBase64 = dataUrl;
                     document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
                     document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
                     document.getElementById('diary-photo-dropzone').classList.add('hidden');
