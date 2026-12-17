@@ -268,19 +268,19 @@
         <!-- 하단 네비게이션 바 -->
         <nav class="absolute bottom-0 left-0 right-0 h-14 border-t border-zinc-800 bg-[#09090b] flex items-center z-20">
             <button id="nav-calendar" type="button" onclick="switchTab('calendar')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-[#2b90f5]">
-                <i class="fa-regular fa-calendar text-base"></i>
+                <i class="fa-regular fa-calendar text-[18px]"></i>
                 <span class="text-[10px] font-bold">달력</span>
             </button>
             <button id="nav-memo" type="button" onclick="switchTab('memo')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-400">
-                <i class="fa-regular fa-square-check text-base"></i>
+                <i class="fa-regular fa-square-check text-[18px]"></i>
                 <span class="text-[10px] font-bold">메모</span>
             </button>
             <button id="nav-diary" type="button" onclick="switchTab('diary')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-400">
-                <i class="fa-regular fa-image text-base"></i>
+                <i class="fa-regular fa-image text-[18px]"></i>
                 <span class="text-[10px] font-bold">기록</span>
             </button>
             <button id="nav-ledger" type="button" onclick="switchTab('ledger')" class="flex-1 h-full flex flex-col items-center justify-center gap-0.5 text-zinc-400">
-                <i class="fa-solid fa-wallet text-base"></i>
+                <i class="fa-solid fa-wallet text-[18px]"></i>
                 <span class="text-[10px] font-bold">가계부</span>
             </button>
         </nav>
@@ -504,10 +504,12 @@
         }
 
         function setFontScale(scale) {
-            fontScale = Number(scale) || 1;
+            const parsed = Number(scale);
+            const allowed = [0.9, 1, 1.15, 1.25];
+            fontScale = (!isNaN(parsed) && allowed.includes(parsed)) ? parsed : 1;
             localStorage.setItem('couple_tracker_font_scale', String(fontScale));
             document.documentElement.style.fontSize = `${fontScale * 16}px`;
-            [0.9, 1, 1.15, 1.25].forEach(s => {
+            allowed.forEach(s => {
                 const btn = document.getElementById(`font-btn-${s}`);
                 if (!btn) return;
                 const active = Math.abs(fontScale - s) < 0.01;
