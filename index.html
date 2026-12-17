@@ -413,7 +413,7 @@
                 </div>
                 <input id="diary-place" type="text" placeholder="장소 (선택)" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white">
                 <div class="space-y-1.5">
-                    <input id="diary-mood" type="hidden" value="😊">
+                    <input id="diary-mood" type="hidden" value="">
                     <div id="diary-mood-chips" class="flex flex-wrap gap-1.5"></div>
                 </div>
                 <div id="diary-photo-dropzone" class="w-full">
@@ -550,8 +550,9 @@
                 '❤️', '🍽️', '☕', '🍺', '🎬', '🛍️',
                 '✈️', '🏠', '🏃', '🎉', '💊', '✨'
             ];
-            input.value = active || '😊';
-            wrap.innerHTML = moods.map(m => `
+            input.value = (active !== undefined && active !== null) ? active : '';
+            const noneBtn = `<button type="button" onclick="renderMoodChips('')" class="px-2.5 h-9 rounded-xl border text-[11px] font-bold flex items-center justify-center transition ${input.value === '' ? 'border-[#2b90f5] bg-[#2b90f5]/15 text-[#2b90f5]' : 'border-zinc-800 bg-zinc-950 text-zinc-400'}">없음</button>`;
+            wrap.innerHTML = noneBtn + moods.map(m => `
                 <button type="button" onclick="renderMoodChips('${m}')" class="w-9 h-9 rounded-xl border text-lg flex items-center justify-center transition ${input.value === m ? 'border-[#2b90f5] bg-[#2b90f5]/15 scale-105' : 'border-zinc-800 bg-zinc-950'}">${m}</button>
             `).join('');
         }
@@ -705,10 +706,10 @@
                     const textHtml = textOnlyEvents.filter(ev => ds >= ev.date && ds <= (ev.endDate || ev.date))
                         .map(ev => `<div class="text-[0.6rem] font-semibold ${isLight ? 'text-slate-900' : 'text-zinc-100'} truncate leading-tight w-full text-center">${ev.title || ev.city}</div>`).join('');
 
-                    cell.className = 'p-1.5 flex flex-col justify-between h-full cursor-pointer transition active:bg-zinc-800/30';
+                    cell.className = 'relative p-1.5 flex flex-col justify-between h-full cursor-pointer transition active:bg-zinc-800/30';
                     cell.innerHTML = `
-                        <div class="flex items-center justify-center gap-1 h-6">${badge}${dayNum}${hasPer ? '<span class="w-1 h-1 rounded-full bg-red-500 shrink-0"></span>' : ''}</div>
-                        <div class="flex flex-col items-center justify-end gap-0.5 mt-auto pb-0.5">${textHtml}${holiday ? `<span class="text-[0.55rem] text-rose-400 truncate leading-tight">${holiday}</span>` : ''}</div>
+                        <div class="relative z-10 flex items-center justify-center gap-1 h-6">${badge}${dayNum}${hasPer ? '<span class="w-1 h-1 rounded-full bg-red-500 shrink-0"></span>' : ''}</div>
+                        <div class="relative z-10 flex flex-col items-center justify-end gap-0.5 mt-auto pb-0.5">${textHtml}${holiday ? `<span class="text-[0.55rem] text-rose-400 truncate leading-tight">${holiday}</span>` : ''}</div>
                     `;
                     cell.onclick = () => openDayModal(ds);
                     grid.appendChild(cell);
@@ -828,15 +829,21 @@
             }
             saveToStorage(); pushToGoogleSheet(); updateSpecialDayButtons(); renderCalendar();
         }
-
         function selectRecordType(type) {
             selectedRecordType = type;
-            ['서울', '광주', '일정'].forEach(t => {
-                const btn = document.getElementById(`type-${t}`);
-                if (btn) btn.className = t === type ? 'type-btn py-2 rounded-xl text-xs font-bold bg-[#2b90f5] text-white' : 'type-btn py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800';
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                const isActive = btn.id === `type-${type}`;
+                btn.className = isActive
+                    ? 'type-btn py-2 rounded-xl text-xs font-bold bg-[#2b90f5] text-white'
+                    : 'type-btn py-2 rounded-xl text-xs font-bold bg-zinc-900 text-zinc-400 border border-zinc-800';
             });
-            const cp = document.getElementById('custom-color-picker');
-            if (cp) { cp.classList.toggle('hidden', type !== '일정'); if (type === '일정') selectScheduleColor('none'); }
+            const picker = document.getElementById('custom-color-picker');
+            if (picker) {
+                picker.classList.toggle('hidden', type !== '일정');
+            }
+            if (type === '일정') {
+                selectScheduleColor(selectedScheduleColor || 'none');
+            }
         }
         function selectScheduleColor(color) {
             selectedScheduleColor = color;
@@ -876,8 +883,29 @@
         function renderModalRecords() {
             const container = document.getElementById('modal-existing-records');
             if (!container) return;
+            const diaryItems = records.filter(r => (r.type === '일기' || r.city === '일기') && r.date === selectedDateStr);
             const items = records.filter(r => ['서울', '광주', '일정'].includes(r.city) && selectedDateStr >= r.date && selectedDateStr <= (r.endDate || r.date));
-            container.innerHTML = items.map(item => `
+
+            const diaryHtml = diaryItems.map(d => `
+                <button type="button" onclick="openDiaryFromCalendar(${d.id})" class="w-full px-3 py-2 rounded-xl bg-[#2b90f5]/10 border border-[#2b90f5]/30 flex items-center justify-between gap-2 text-left active:scale-[0.99] transition">
+                    <div class="min-w-0 flex items-center gap-2 flex-1">
+                        ${d.photo
+                            ? `<img src="${d.photo}" class="w-8 h-8 rounded-lg object-cover shrink-0 border border-zinc-800">`
+                            : `<span class="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-sm shrink-0">${d.mood || '📝'}</span>`
+                        }
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-[#2b90f5] shrink-0">기록</span>
+                                <span class="text-xs font-extrabold text-white truncate">${d.title || d.memo || '기록 보기'}</span>
+                            </div>
+                            ${d.place ? `<div class="text-[10px] text-zinc-400 truncate">${d.place}</div>` : ''}
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-bold text-[#2b90f5] shrink-0 flex items-center gap-1">보기 <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
+                </button>
+            `).join('');
+
+            const scheduleHtml = items.map(item => `
                 <div class="px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-2">
                     <button type="button" onclick="startEditSchedule(${item.id})" class="min-w-0 flex items-center gap-1.5 flex-1 text-left">
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2b90f5]/15 text-[#2b90f5] shrink-0">${item.city}</span>
@@ -889,6 +917,13 @@
                     </div>
                 </div>
             `).join('');
+
+            container.innerHTML = diaryHtml + scheduleHtml;
+        }
+        function openDiaryFromCalendar(diaryId) {
+            closeDayModal();
+            switchTab('diary');
+            setTimeout(() => openDiaryTimeline(diaryId), 30);
         }
         function deleteRecord(id) {
             showConfirmModal('정말 삭제할까요?', () => {
@@ -1430,7 +1465,7 @@
             document.getElementById('diary-place').value = '';
             document.getElementById('diary-title').value = '';
             document.getElementById('diary-memo').value = '';
-            renderMoodChips('😊');
+            renderMoodChips('');
             setDiaryAuthor('me');
             clearDiaryPhoto();
             document.getElementById('diary-modal').classList.remove('hidden');
@@ -1444,7 +1479,7 @@
             document.getElementById('diary-place').value = item.place || '';
             document.getElementById('diary-title').value = item.title || '';
             document.getElementById('diary-memo').value = item.memo || '';
-            renderMoodChips(item.mood || '😊');
+            renderMoodChips(item.mood || '');
             setDiaryAuthor((item.author === userNames.partner || item.author === '남친') ? 'partner' : 'me');
             if (tempDiaryPhotoBase64) {
                 document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
@@ -1653,7 +1688,7 @@
         async function saveDiaryPost() {
             const date = document.getElementById('diary-date').value || getTodayStr();
             const place = document.getElementById('diary-place').value.trim();
-            const mood = document.getElementById('diary-mood').value.trim() || '😊';
+            const mood = document.getElementById('diary-mood').value.trim();
             const title = document.getElementById('diary-title').value.trim();
             const memo = document.getElementById('diary-memo').value.trim();
             if (!title && !memo && !tempDiaryPhotoBase64) {
