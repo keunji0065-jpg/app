@@ -219,7 +219,9 @@
                 </div>
                 <button type="button" onclick="openDiaryComposer()" class="text-[11px] font-bold text-[#2b90f5] px-2.5 py-1 rounded-full bg-[#2b90f5]/10">기록 쓰기</button>
             </div>
-            <div id="diary-feed-list" class="grid grid-cols-3 gap-0.5 p-0.5 overflow-y-auto no-scrollbar"></div>
+            <div id="diary-feed-list" class="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+                <div id="diary-feed-grid" class="grid grid-cols-3 gap-0.5 p-0.5"></div>
+            </div>
             <div id="diary-timeline-list" class="hidden flex-1 overflow-y-auto divide-y divide-zinc-800 no-scrollbar"></div>
         </section>
 
@@ -1430,7 +1432,7 @@
                 .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (Number(b.id) - Number(a.id)));
         }
         function renderDiaryFeed() {
-            const feed = document.getElementById('diary-feed-list');
+            const feed = document.getElementById('diary-feed-grid');
             const label = document.getElementById('diary-count-label');
             if (!feed) return;
             const items = getSortedDiaryItems();
@@ -1440,9 +1442,9 @@
                 return;
             }
             feed.innerHTML = items.map(item => `
-                <button type="button" onclick="openDiaryTimeline(${item.id})" class="relative aspect-square bg-zinc-900 overflow-hidden flex items-center justify-center">
+                <button type="button" onclick="openDiaryTimeline(${item.id})" class="relative w-full aspect-square bg-zinc-900 overflow-hidden flex items-center justify-center">
                     ${item.photo
-                        ? `<img src="${item.photo}" class="w-full h-full object-cover">`
+                        ? `<img src="${item.photo}" class="absolute inset-0 w-full h-full object-cover">`
                         : `<div class="p-2 text-center space-y-1"><div class="text-xl">${item.mood || '📝'}</div><div class="text-[10px] font-bold text-zinc-200 line-clamp-2">${item.title || item.memo || ''}</div></div>`
                     }
                     ${item.mood && item.photo ? `<span class="absolute top-1.5 right-1.5 text-sm drop-shadow">${item.mood}</span>` : ''}
