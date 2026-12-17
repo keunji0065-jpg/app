@@ -450,7 +450,7 @@
 
     <script>
         // ==================== 전역 상태 & 구글 시트 내장 URL ====================
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzJLIOP-1bqwYnu3AQOabBwx60jwYnDJDBQELwyAfPTmH9ubsmP7iTrrhXL3FriyzcJ/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyuhP9r59RJQDcFPY3Z0PsTASk7iRxYVrnyOY6TWt0YRol80MTh7H49DVUZtjNkvwtF/exec';
         localStorage.setItem('couple_tracker_gas_url', DEFAULT_GAS_URL);
         let gasWebAppUrl = DEFAULT_GAS_URL;
         let isSyncing = false;
@@ -1449,33 +1449,22 @@
             reader.onload = function (evt) {
                 const img = new Image();
                 img.onload = function () {
-                    const maxJsonLen = 38000; // 댓글/제목/내용이 추가돼도 구글 시트 1셀 한도(50,000자)를 절대 넘지 않도록 여유 확보
-                    let maxSize = 540;
-                    let quality = 0.68;
-                    let dataUrl = '';
-
-                    const canvas = document.createElement('canvas');
-                    const ctx = canvas.getContext('2d');
-
-                    // 글자 수가 38,000자 이하가 될 때까지 크기와 화질을 자동 조절
-                    for (let attempt = 0; attempt < 12; attempt++) {
-                        let w = img.width, h = img.height;
-                        if (w > maxSize || h > maxSize) {
-                            if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
-                            else { w = Math.round((w * maxSize) / h); h = maxSize; }
-                        }
-                        canvas.width = w;
-                        canvas.height = h;
-                        ctx.clearRect(0, 0, w, h);
-                        ctx.drawImage(img, 0, 0, w, h);
-                        dataUrl = canvas.toDataURL('image/jpeg', quality);
-
-                        if (dataUrl.length <= maxJsonLen) break;
-                        quality = Math.max(0.3, quality - 0.08);
-                        maxSize = Math.max(240, Math.round(maxSize * 0.85));
+                    // 구글 드라이브 저장 방식이므로 고화질(최대 1280px, 화질 0.85)로 선명하게 압축
+                    const maxSize = 1280;
+                    const quality = 0.85;
+                    let w = img.width, h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
+                        else { w = Math.round((w * maxSize) / h); h = maxSize; }
                     }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
 
-                    tempDiaryPhotoBase64 = dataUrl;
+                    tempDiaryPhotoBase64 = canvas.toDataURL('image/jpeg', quality);
                     document.getElementById('diary-photo-preview').src = tempDiaryPhotoBase64;
                     document.getElementById('diary-photo-preview-wrap').classList.remove('hidden');
                     document.getElementById('diary-photo-dropzone').classList.add('hidden');
@@ -1484,7 +1473,28 @@
             };
             reader.readAsDataURL(file);
         }
-        function saveDiaryPost() {
+        async function uploadPhotoToDrive(dataUrl, postId) {
+            if (!gasWebAppUrl || !dataUrl || !dataUrl.startsWith('data:image')) return dataUrl;
+            try {
+                const res = await fetch(gasWebAppUrl, {
+                    method: 'POST',
+                    redirect: 'follow',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'uploadPhoto',
+                        id: postId,
+                        photoData: dataUrl
+                    })
+                });
+                const text = await res.text();
+                const data = JSON.parse(text);
+                if (data && data.status === 'ok' && data.url) {
+                    return data.url;
+                }
+            } catch (e) {}
+            return dataUrl;
+        }
+        async function saveDiaryPost() {
             const date = document.getElementById('diary-date').value || getTodayStr();
             const place = document.getElementById('diary-place').value.trim();
             const mood = document.getElementById('diary-mood').value.trim() || '😊';
@@ -1493,6 +1503,15 @@
             if (!title && !memo && !tempDiaryPhotoBase64) {
                 return showToast('사진이나 내용을 입력해주세요.');
             }
+
+            let photoToSave = tempDiaryPhotoBase64;
+            const targetId = editingDiaryId !== null ? editingDiaryId : nextUniqueId();
+
+            if (photoToSave && photoToSave.startsWith('data:image')) {
+                showToast('고화질 사진 업로드 중...');
+                photoToSave = await uploadPhotoToDrive(photoToSave, targetId);
+            }
+
             if (editingDiaryId !== null) {
                 const target = records.find(r => r.id === editingDiaryId);
                 if (target) {
@@ -1502,13 +1521,13 @@
                     target.mood = mood;
                     target.title = title;
                     target.memo = memo;
-                    target.photo = tempDiaryPhotoBase64;
+                    target.photo = photoToSave;
                     target.author = diaryAuthor;
                 }
                 showToast('기록이 수정되었습니다.');
             } else {
                 records.unshift({
-                    id: nextUniqueId(),
+                    id: targetId,
                     date,
                     endDate: date,
                     type: '일기',
@@ -1517,7 +1536,7 @@
                     mood,
                     title,
                     memo,
-                    photo: tempDiaryPhotoBase64,
+                    photo: photoToSave,
                     author: diaryAuthor,
                     comments: []
                 });
