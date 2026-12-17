@@ -633,28 +633,32 @@
                 .sort((a, b) => a.date !== b.date ? a.date.localeCompare(b.date) : a.id - b.id);
             const textOnlyEvents = records.filter(r => r.city === '일정' && (!r.color || r.color === 'none') && r.date <= mEnd && (r.endDate || r.date) >= mStart);
 
-            const slotMap = new Map(), occ = [];
+            const slotMap = new Map();
+            const laneEnds = [];
             allSpanEvents.forEach(ev => {
                 const s = ev.date, e = ev.endDate || ev.date;
-                let slot = 0;
-                while (occ[slot] && occ[slot].some(([os, oe]) => s <= oe && e >= os)) slot++;
-                if (!occ[slot]) occ[slot] = [];
-                occ[slot].push([s, e]); slotMap.set(ev.id, slot);
+                let placed = -1;
+                for (let l = 0; l < laneEnds.length; l++) {
+                    if (laneEnds[l] < s) { placed = l; laneEnds[l] = e; break; }
+                }
+                if (placed === -1) { placed = laneEnds.length; laneEnds.push(e); }
+                slotMap.set(ev.id, placed);
             });
 
-            weeks.forEach(weekDays => {
+            weeks.forEach(week => {
                 const weekRow = document.createElement('div');
-                weekRow.className = 'relative flex-1 min-h-[82px] flex flex-col';
+                weekRow.className = 'relative flex-1 min-h-[104px] flex flex-col';
                 const grid = document.createElement('div');
                 grid.className = 'grid grid-cols-7 divide-x divide-zinc-800 flex-1 h-full';
-                const wStrs = weekDays.map(item => item.isCurrent ? `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(item.day).padStart(2, '0')}` : null);
 
-                weekDays.forEach((item, colIdx) => {
+                const wStrs = week.map(item => item.isCurrent ? `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(item.day).padStart(2, '0')}` : null);
+                week.forEach((item, colIdx) => {
                     const cell = document.createElement('div');
                     if (!item.isCurrent) {
-                        cell.className = 'p-1.5 flex flex-col justify-between h-full bg-zinc-950/30';
-                        cell.innerHTML = `<div class="flex items-center justify-center h-5"><span class="text-xs font-medium text-zinc-500/70">${item.day}</span></div><div></div>`;
-                        grid.appendChild(cell); return;
+                        cell.className = 'p-1.5 bg-zinc-950/30 flex justify-center';
+                        cell.innerHTML = `<span class="text-xs text-zinc-500/70">${item.day}</span>`;
+                        grid.appendChild(cell);
+                        return;
                     }
                     const d = item.day, ds = wStrs[colIdx], holiday = getHolidayName(ds), isToday = ds === todayStr;
                     const intRec = records.find(r => r.date === ds && r.type === 'intimacy');
@@ -1445,16 +1449,16 @@
             reader.onload = function (evt) {
                 const img = new Image();
                 img.onload = function () {
-                    const maxJsonLen = 45000; // 구글 시트 1셀 한도(50,000자) 안으로 안전하게 맞춤
-                    let maxSize = 600;
-                    let quality = 0.72;
+                    const maxJsonLen = 38000; // 댓글/제목/내용이 추가돼도 구글 시트 1셀 한도(50,000자)를 절대 넘지 않도록 여유 확보
+                    let maxSize = 540;
+                    let quality = 0.68;
                     let dataUrl = '';
 
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
 
-                    // 글자 수가 45,000자 이하가 될 때까지 크기와 화질을 자동 조절
-                    for (let attempt = 0; attempt < 10; attempt++) {
+                    // 글자 수가 38,000자 이하가 될 때까지 크기와 화질을 자동 조절
+                    for (let attempt = 0; attempt < 12; attempt++) {
                         let w = img.width, h = img.height;
                         if (w > maxSize || h > maxSize) {
                             if (w >= h) { h = Math.round((h * maxSize) / w); w = maxSize; }
@@ -1467,8 +1471,8 @@
                         dataUrl = canvas.toDataURL('image/jpeg', quality);
 
                         if (dataUrl.length <= maxJsonLen) break;
-                        quality = Math.max(0.35, quality - 0.1);
-                        maxSize = Math.max(280, Math.round(maxSize * 0.85));
+                        quality = Math.max(0.3, quality - 0.08);
+                        maxSize = Math.max(240, Math.round(maxSize * 0.85));
                     }
 
                     tempDiaryPhotoBase64 = dataUrl;
