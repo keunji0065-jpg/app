@@ -450,7 +450,7 @@
 
     <script>
         // ==================== 전역 상태 & 구글 시트 내장 URL ====================
-        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyuhP9r59RJQDcFPY3Z0PsTASk7iRxYVrnyOY6TWt0YRol80MTh7H49DVUZtjNkvwtF/exec';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz634xQXy143Y2b6PeDhZLRhWYhLET1p2VINO2LOx1CJvV5UCy0lkD7o2jdVWIrs85R/exec';
         localStorage.setItem('couple_tracker_gas_url', DEFAULT_GAS_URL);
         let gasWebAppUrl = DEFAULT_GAS_URL;
         let isSyncing = false;
@@ -1491,7 +1491,9 @@
                 if (data && data.status === 'ok' && data.url) {
                     return data.url;
                 }
-            } catch (e) {}
+            } catch (e) {
+                showToast('드라이브 업로드 실패 (시트에 임시 저장)');
+            }
             return dataUrl;
         }
         async function saveDiaryPost() {
